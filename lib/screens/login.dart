@@ -42,6 +42,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _fail(Object e) {
     final f = e is AuthFailure ? e : const AuthFailure('Something went wrong. Try again.');
+    if (f.cancelled) return;
     switch (f.field) {
       case AuthField.email:
         _emailErr = f.message;
@@ -68,6 +69,8 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<void> _google() => _run(widget.auth.signInWithGoogle, closes: widget.upgrade);
 
   bool _validEmail() {
     if (_emailRe.hasMatch(_email.text.trim())) return true;
@@ -201,19 +204,28 @@ class _LoginScreenState extends State<LoginScreen> {
                   if (_info != null) _Note(_info!),
                   const SizedBox(height: 6),
                   SsButton(label: _create ? 'Create account' : 'Sign in', busy: _busy, onTap: _submit),
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      Expanded(child: Container(height: 1, color: c.line)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text('or', style: ts(13, color: c.sub)),
+                      ),
+                      Expanded(child: Container(height: 1, color: c.line)),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  SsButton(
+                    label: 'Continue with Google',
+                    secondary: true,
+                    leading: const _GoogleG(),
+                    onTap: () {
+                      if (!_busy) _google();
+                    },
+                  ),
                   if (!up) ...[
-                    const SizedBox(height: 22),
-                    Row(
-                      children: [
-                        Expanded(child: Container(height: 1, color: c.line)),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Text('or', style: ts(13, color: c.sub)),
-                        ),
-                        Expanded(child: Container(height: 1, color: c.line)),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 12),
                     SsButton(
                       label: 'Continue as guest',
                       secondary: true,
@@ -447,4 +459,21 @@ class _Spine extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A "G" in a ring, in the text colour. Not Google's multi-colour logo.
+class _GoogleG extends StatelessWidget {
+  const _GoogleG();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    return Container(
+      width: 24,
+      height: 24,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.text, width: 1.8)),
+      child: Text('G', style: ts(13, w: FontWeight.w800, color: c.text, height: 1)),
+    );
+  }
 }

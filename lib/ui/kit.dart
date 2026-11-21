@@ -754,10 +754,11 @@ class _SearchFieldState extends State<SearchField> {
 
 /// Full-width 52px button: lime when primary, outlined when secondary.
 class SsButton extends StatelessWidget {
-  const SsButton({super.key, required this.label, required this.onTap, this.busy = false, this.secondary = false});
+  const SsButton({super.key, required this.label, required this.onTap, this.busy = false, this.secondary = false, this.leading});
   final String label;
   final VoidCallback onTap;
   final bool busy, secondary;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -780,7 +781,13 @@ class SsButton extends StatelessWidget {
                 height: 22,
                 child: CircularProgressIndicator(strokeWidth: 2.4, color: fg),
               )
-            : Text(label, style: ts(16, w: FontWeight.w700, color: fg)),
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (leading != null) ...[leading!, const SizedBox(width: 10)],
+                  Text(label, style: ts(16, w: FontWeight.w700, color: fg)),
+                ],
+              ),
       ),
     );
   }
