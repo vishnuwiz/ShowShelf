@@ -288,6 +288,14 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                 ),
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+              child: Text(
+                'Posters and movie data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.',
+                textAlign: TextAlign.center,
+                style: ts(12, color: c.sub, height: 1.4),
+              ),
+            ),
           ],
         );
       },

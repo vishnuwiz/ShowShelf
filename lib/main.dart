@@ -13,6 +13,7 @@ import 'screens/login.dart';
 import 'shell.dart';
 import 'state.dart';
 import 'theme.dart';
+import 'tmdb.dart';
 import 'ui/splash.dart';
 
 Future<void> main() async {
@@ -21,6 +22,8 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   runApp(ShowShelfRoot(auth: FirebaseAuthService(), storeFor: FirestoreStore.new, splash: true));
+  // Real posters, fetched in the background. Does nothing without a TMDB_API_KEY.
+  unawaited(Tmdb.instance.loadAll());
 }
 
 /// Where a person's library is kept online.

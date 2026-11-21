@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data.dart';
 import '../theme.dart';
+import '../tmdb.dart';
 
 /// Generated poster artwork: a vertical gradient, a light source ("glow")
 /// and a silhouette ("ridge"). Four variants: 0 sunset ridge, 1 skyline,
@@ -194,7 +195,9 @@ class Poster extends StatelessWidget {
   final Widget? footer; // e.g. library progress strip
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Tmdb.instance, builder: (context, _) => _build(Tmdb.instance.posterFor(show)));
+
+  Widget _build(String? url) {
     final art = Art.of(show);
     final h = width * 1.5;
     return ArtBox(
@@ -204,8 +207,8 @@ class Poster extends StatelessWidget {
       height: h,
       child: Stack(
         children: [
-          if (show.poster != null) Positioned.fill(child: _PosterImage(show.poster!)),
-          if (title && show.poster == null)
+          if (url != null) Positioned.fill(child: _PosterImage(url)),
+          if (title && url == null)
             Positioned(
               left: width * .08,
               right: width * .08,
@@ -236,12 +239,12 @@ class PosterThumb extends StatelessWidget {
   final double width;
 
   @override
-  Widget build(BuildContext context) => ArtBox(
-    Art.of(show),
-    radius: 8,
-    width: width,
-    height: width * 1.5,
-    child: show.poster == null ? null : _PosterImage(show.poster!),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Tmdb.instance,
+    builder: (context, _) {
+      final url = Tmdb.instance.posterFor(show);
+      return ArtBox(Art.of(show), radius: 8, width: width, height: width * 1.5, child: url == null ? null : _PosterImage(url));
+    },
   );
 }
 
