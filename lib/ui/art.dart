@@ -204,7 +204,8 @@ class Poster extends StatelessWidget {
       height: h,
       child: Stack(
         children: [
-          if (title)
+          if (show.poster != null) Positioned.fill(child: _PosterImage(show.poster!)),
+          if (title && show.poster == null)
             Positioned(
               left: width * .08,
               right: width * .08,
@@ -235,5 +236,25 @@ class PosterThumb extends StatelessWidget {
   final double width;
 
   @override
-  Widget build(BuildContext context) => ArtBox(Art.of(show), radius: 8, width: width, height: width * 1.5);
+  Widget build(BuildContext context) => ArtBox(
+    Art.of(show),
+    radius: 8,
+    width: width,
+    height: width * 1.5,
+    child: show.poster == null ? null : _PosterImage(show.poster!),
+  );
+}
+
+/// Real poster artwork from [Show.poster]. If it cannot load, the painted art underneath shows.
+class _PosterImage extends StatelessWidget {
+  const _PosterImage(this.url);
+  final String url;
+
+  @override
+  Widget build(BuildContext context) => Image.network(
+    url,
+    fit: BoxFit.cover,
+    excludeFromSemantics: true,
+    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+  );
 }

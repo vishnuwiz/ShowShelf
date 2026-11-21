@@ -16,7 +16,7 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   late final _q = TextEditingController(text: widget.initial);
 
-  static const _trending = ['Kiln', 'Harbor Lights', 'Sci-Fi', 'Quiet Orbit', 'Thriller'];
+  static const _trending = ['Frieren', 'Severance', 'Sci-Fi', 'Interstellar', 'Thriller'];
 
   @override
   void initState() {

@@ -41,8 +41,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1300));
     await tester.pumpAndSettle();
     expect(find.text('Season 2 · Episode 5'), findsOneWidget);
-    expect(find.text('The Long Haul'), findsOneWidget);
-    expect(s.isWatched('harbor', 2, 4), isTrue);
+    expect(find.text('Trojan’s Horse'), findsOneWidget);
+    expect(s.isWatched('severance', 2, 4), isTrue);
   });
 
   testWidgets('discover filter hides other kinds', (tester) async {
@@ -62,14 +62,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dropped').first);
     await tester.pumpAndSettle();
-    expect(find.text('Tidewater'), findsWidgets); // poster art + caption
-    expect(find.text('Harbor Lights'), findsNothing);
+    expect(find.text('Mindhunter'), findsWidgets); // poster art + caption
+    expect(find.text('Severance'), findsNothing);
     await tester.enterText(find.byType(TextField), 'zzz');
     await tester.pumpAndSettle();
     expect(find.text('Nothing here yet'), findsOneWidget);
     await tester.tap(find.text('Clear filters'));
     await tester.pumpAndSettle();
-    expect(find.text('Harbor Lights'), findsOneWidget);
+    expect(find.text('Severance'), findsWidgets);
   });
 
   testWidgets('library tile on home opens the filtered library', (tester) async {
@@ -81,17 +81,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(s.tab, 2);
     expect(s.libTab, 'plan');
-    expect(find.text('Neon Meridian'), findsNothing);
+    expect(find.text('Blade Runner 2049'), findsNothing);
   });
 
   testWidgets('calendar moves between months and lists releases', (tester) async {
     await boot(tester);
     await tapTab(tester, 'Calendar');
     expect(find.text('November 2026'), findsOneWidget);
-    expect(find.text('Static Bloom'), findsOneWidget); // 23 Nov preselected
+    expect(find.text('Frieren: Beyond Journey’s End'), findsOneWidget); // 23 Nov preselected
     await tester.tap(find.text('22'));
     await tester.pumpAndSettle();
-    expect(find.text('The Ninth Floor'), findsOneWidget);
+    expect(find.text('Fleabag'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Next month'));
     await tester.pumpAndSettle();
     expect(find.text('December 2026'), findsOneWidget);
@@ -100,14 +100,14 @@ void main() {
 
   testWidgets('finishing a season shows the completion pill', (tester) async {
     final s = await boot(tester);
-    await tester.tap(find.text('Harbor Lights').first);
+    await tester.tap(find.text('Severance').first);
     await tester.pumpAndSettle();
-    expect(find.text('Return Tide'), findsOneWidget); // opens on season 2
+    expect(find.text('Hello, Ms. Cobel'), findsOneWidget); // opens on season 2
     await tester.scrollUntilVisible(find.text('Mark season watched'), 200, scrollable: mainScroll());
     await tester.tap(find.text('Mark season watched'));
     await tester.pump();
     expect(find.text('Season 2 complete'), findsOneWidget);
-    expect(s.watchedCount(byId('harbor')), 14);
+    expect(s.watchedCount(byId('severance')), 19);
     await tester.pump(const Duration(milliseconds: 2400));
     await tester.pumpAndSettle();
     expect(find.text('Season 2 complete'), findsNothing);
@@ -116,17 +116,20 @@ void main() {
   testWidgets('watchlist button and rating on a movie', (tester) async {
     final s = await boot(tester);
     await tapTab(tester, 'Discover');
-    await tester.tap(find.text('The Last Lighthouse').at(1)); // Popular movies row
+    // A movie on the watchlist that is also in the Trending row, so it is on screen.
+    final trending = ([...titles]..sort((a, b) => b.r.compareTo(a.r))).take(6);
+    final movie = trending.firstWhere((t) => t.isMovie && seedStatus[t.id] == 'plan');
+    await tester.tap(find.text(movie.title).first);
     await tester.pumpAndSettle();
     expect(find.text('In your watchlist'), findsWidgets);
     await tester.tap(find.text('In your watchlist').first);
     await tester.pump();
-    expect(s.status['lighthouse'], isNull);
+    expect(s.status[movie.id], isNull);
     expect(find.text('Removed from watchlist'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     await tester.tap(find.bySemanticsLabel('3 stars'));
     await tester.pumpAndSettle();
-    expect(s.ratings['lighthouse'], 3);
+    expect(s.ratings[movie.id], 3);
   });
 
   testWidgets('search finds titles and people, and shows no results', (tester) async {
@@ -134,9 +137,9 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Search'));
     await tester.pumpAndSettle();
     expect(find.text('Recent searches'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'mira');
+    await tester.enterText(find.byType(TextField), 'zendaya');
     await tester.pumpAndSettle();
-    expect(find.text('Mira Adeyemi'), findsOneWidget);
+    expect(find.text('Zendaya'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'qwerty');
     await tester.pumpAndSettle();
     expect(find.text('No matches'), findsOneWidget);

@@ -178,7 +178,7 @@ class MovieScreen extends StatelessWidget {
     final mine = s.ratings[t.id] ?? 0;
     final crew = [
       for (final (i, id) in t.cast.indexed) (people[id]!, const ['Lead', 'Supporting', 'Featured'][i], hsl(t.h + i * 70, 35, 32)),
-      (t.dir, 'Director', hsl(t.h + 200, 30, 30)),
+      (t.dir, switch (t.kind) { Kind.movie => 'Director', Kind.series => 'Creator', Kind.anime => 'Studio' }, hsl(t.h + 200, 30, 30)),
     ];
 
     return _DetailScaffold(

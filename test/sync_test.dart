@@ -23,9 +23,9 @@ void main() {
 
   test('state round-trips through the cloud format', () {
     final a = AppState(loadHome: false)
-      ..setRating('lighthouse', 3)
-      ..toggleEp('harbor', 2, 4)
-      ..setStatus('lighthouse', 'completed');
+      ..setRating('dune2', 3)
+      ..toggleEp('severance', 2, 4)
+      ..setStatus('dune2', 'completed');
     final b = AppState(loadHome: false);
     b.applyCloud(a.toCloud());
     expect(b.watched, a.watched);
@@ -41,21 +41,21 @@ void main() {
     final cloud = FakeCloud({
       'v': 1,
       'dark': false,
-      'status': {'neon': 'plan'},
-      'ratings': {'neon': 5},
+      'status': {'blade': 'plan'},
+      'ratings': {'blade': 5},
       'watched': {
-        'harbor': ['1-1'],
+        'severance': ['1-1'],
       },
       'reminders': <String>[],
-      'recents': ['Kiln'],
+      'recents': ['Spy x Family'],
     });
     final s = AppState(loadHome: false, cloud: cloud);
     await s.restore();
     expect(s.dark, isFalse);
-    expect(s.status, {'neon': 'plan'});
-    expect(s.ratings, {'neon': 5});
+    expect(s.status, {'blade': 'plan'});
+    expect(s.ratings, {'blade': 5});
     expect(s.watched, {'harbor-1-1'});
-    expect(s.recents, ['Kiln']);
+    expect(s.recents, ['Spy x Family']);
     s.dispose();
   });
 
@@ -64,13 +64,13 @@ void main() {
     final s = AppState(loadHome: false, cloud: cloud);
     await s.restore();
     s
-      ..setRating('lighthouse', 4)
-      ..setRating('neon', 2);
+      ..setRating('dune2', 4)
+      ..setRating('blade', 2);
     await tester.pump(const Duration(milliseconds: 1000));
     expect(cloud.saves, 0);
     await tester.pump(const Duration(milliseconds: 700));
     expect(cloud.saves, 1);
-    expect(cloud.doc!['ratings'], containsPair('neon', 2));
+    expect(cloud.doc!['ratings'], containsPair('blade', 2));
     s.dispose();
   });
 }

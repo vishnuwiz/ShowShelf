@@ -30,9 +30,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   final Set<String> watched = seedWatched();
   final Map<String, String> status = Map.of(seedStatus);
-  final Map<String, int> ratings = {'neon': 4, 'quiet': 5, 'fieldwork': 4, 'harbor': 4, 'ninth': 4, 'kiln': 5};
-  final Set<String> reminders = {'2026-11-22ninth'};
-  List<String> recents = ['Kiln', 'Quiet Orbit', 'Fieldwork'];
+  final Map<String, int> ratings = {'blade': 4, 'interstellar': 5, 'nomadland': 4, 'severance': 4, 'fleabag': 4, 'spyxfamily': 5};
+  final Set<String> reminders = {'2026-11-22fleabag'};
+  List<String> recents = ['Spy x Family', 'Interstellar', 'Nomadland'];
 
   // Home "continue watching"
   bool homeLoading = true;
@@ -233,16 +233,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Home card: show the success state, then advance to the next episode.
   void markHome() {
-    final t = byId('harbor');
+    final t = byId('severance');
     final nx = nextEp(t);
     if (nx == null || marking) return;
     _set(() => marking = true);
     _later(const Duration(milliseconds: 1200), () {
-      watched.add(epKey('harbor', nx.s, nx.e));
+      watched.add(epKey('severance', nx.s, nx.e));
       _changed();
       marking = false;
       pos = 0;
-      _checkSeasonDone('harbor', nx.s);
+      _checkSeasonDone('severance', nx.s);
     });
   }
 
@@ -253,7 +253,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         watched.add(k);
         _checkSeasonDone(id, s);
       }
-      if (id == 'harbor') pos = 0;
+      if (id == 'severance') pos = 0;
     });
     _changed();
   }
@@ -264,7 +264,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         watched.add(epKey(id, s, e));
       }
       status.putIfAbsent(id, () => 'watching');
-      if (id == 'harbor') pos = 0;
+      if (id == 'severance') pos = 0;
       _checkSeasonDone(id, s);
     });
     _changed();

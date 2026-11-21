@@ -154,7 +154,7 @@ class HomeScreen extends StatelessWidget {
         const H2('Recently watched', top: 28),
         HRow(
           children: [
-            for (final id in ['neon', 'quiet', 'fieldwork', 'ninth'])
+            for (final id in ['blade', 'interstellar', 'nomadland', 'fleabag'])
               s.homeLoading
                   ? const Shimmer(width: 112, height: 168)
                   : PosterCard(
@@ -179,7 +179,7 @@ class _ContinueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final c = Ss.of(context);
-    final t = byId('harbor');
+    final t = byId('severance');
     final nx = s.nextEp(t);
 
     if (nx == null) {
@@ -200,7 +200,7 @@ class _ContinueCard extends StatelessWidget {
                 child: const DrawCheck(size: 24, color: Color(0xFF101114)),
               ),
               const SizedBox(height: 12),
-              Text('All caught up on Harbor Lights', style: ts(17, w: FontWeight.w600)),
+              Text('All caught up on Severance', style: ts(17, w: FontWeight.w600)),
               const SizedBox(height: 4),
               Text('New episodes land on 3 December.', style: ts(14, color: c.sub)),
             ],
@@ -244,8 +244,8 @@ class _ContinueCard extends StatelessWidget {
                   Entrance(
                     key: ValueKey('${nx.s}-${nx.e}'),
                     child: Tap(
-                      label: 'Open Harbor Lights, season ${nx.s} episode ${nx.e}',
-                      onTap: () => openTitle(context, 'harbor'),
+                      label: 'Open Severance, season ${nx.s} episode ${nx.e}',
+                      onTap: () => openTitle(context, 'severance'),
                       press: false,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -329,7 +329,7 @@ class _Ring extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: '${(value * 100).round()} percent of Harbor Lights watched',
+    label: '${(value * 100).round()} percent of Severance watched',
     child: TweenAnimationBuilder<double>(
       tween: Tween(end: value),
       duration: ms(context, 900),

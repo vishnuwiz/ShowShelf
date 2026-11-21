@@ -45,6 +45,7 @@ lib/
 
 ## Notes
 
-- All titles, people and poster art are fictional. Posters are painted in code (gradient, light source, silhouette, title type) so no real artwork is used.
-- Data is in-memory demo data pinned to 20 November 2026; changes reset on restart.
+- The catalogue in `lib/data.dart` is real: movies, series and anime with their real years, runtimes, cast and creators. Ratings are approximate TMDB-style averages, and the synopses are written for ShowShelf. Only Severance has real episode titles; other series show "Episode N".
+- Posters are painted in code by default (gradient, light source, silhouette, title type). To show real artwork, set `poster:` on a `Show` to an image URL, for example a TMDB image URL (`https://image.tmdb.org/t/p/w500/<poster_path>`) using your own TMDB key. If the image cannot load, the painted poster shows instead. TMDB asks for attribution when you use its images.
+- The release calendar and the Profile stats are demo placeholders, pinned to 20 November 2026. They are not real schedules or viewing history. Changes reset on restart.
 - Fonts (Inter, Poppins, Bebas Neue, Fraunces ExtraBold) are bundled under `assets/fonts` with their OFL licences.

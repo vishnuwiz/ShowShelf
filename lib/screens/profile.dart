@@ -22,7 +22,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
   static const _m = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
   static const _years = [('2024', 301), ('2025', 466), ('2026', 412)];
   static const _genres = [('Drama', 34), ('Sci-Fi', 24), ('Thriller', 18), ('Mystery', 12), ('Anime', 12)];
-  static const _actors = [('mira', 9), ('jonas', 7), ('tamsin', 6), ('ravi', 5)];
+  static const _actors = [('ana', 2), ('zendaya', 1), ('timothee', 1), ('adam', 1)];
 
   @override
   void didChangeDependencies() {
@@ -236,7 +236,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                           style: ts(13, w: FontWeight.w600, height: 1.25),
                         ),
                         const SizedBox(height: 2),
-                        Text('${a.$2} titles', style: ts(12, color: c.sub)),
+                        Text('${a.$2} ${a.$2 == 1 ? 'title' : 'titles'}', style: ts(12, color: c.sub)),
                       ],
                     ),
                   ),
@@ -245,7 +245,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
             const H2('Recently completed'),
             HRow(
               children: [
-                for (final id in ['quiet', 'neon', 'fieldwork', 'ninth'])
+                for (final id in ['interstellar', 'blade', 'nomadland', 'fleabag'])
                   PosterCard(byId(id), width: 104, onTap: () => openTitle(context, id), caption: '${s.ratings[id] ?? '–'} of 5', star: c.accentInk),
               ],
             ),
