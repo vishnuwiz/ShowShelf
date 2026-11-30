@@ -33,6 +33,13 @@ class FirebaseAuthService implements AuthService {
   Future<void> sendReset(String email) => _run(() => _auth.sendPasswordResetEmail(email: email.trim()));
 
   @override
+  Future<void> signInWithGoogle() => _run(() {
+    final user = _auth.currentUser;
+    final google = GoogleAuthProvider();
+    return user != null && user.isAnonymous ? user.linkWithProvider(google) : _auth.signInWithProvider(google);
+  });
+
+  @override
   Future<void> continueAsGuest() => _run(_auth.signInAnonymously);
 
   @override
@@ -47,16 +54,16 @@ class FirebaseAuthService implements AuthService {
   }
 
   static AuthFailure _failure(FirebaseAuthException e) => switch (e.code) {
+    'canceled' || 'cancelled' || 'web-context-canceled' || 'popup-closed-by-user' => const AuthFailure.cancelled(),
+    'account-exists-with-different-credential' => const AuthFailure('This email already has an account with a password. Sign in with your email and password instead.'),
     'invalid-email' => const AuthFailure('That email address does not look right. Check it and try again.', field: AuthField.email),
     'user-disabled' => const AuthFailure('This account has been disabled.', field: AuthField.email),
     'user-not-found' || 'wrong-password' || 'invalid-credential' => const AuthFailure(
       'Email or password is wrong. Check both, or reset your password.',
       field: AuthField.password,
     ),
-    'email-already-in-use' || 'credential-already-in-use' => const AuthFailure(
-      'An account with this email already exists. Sign in instead.',
-      field: AuthField.email,
-    ),
+    'email-already-in-use' => const AuthFailure('An account with this email already exists. Sign in instead.', field: AuthField.email),
+    'credential-already-in-use' => const AuthFailure('That account already exists. Sign out of the guest session, then sign in with it.'),
     'weak-password' => const AuthFailure('Use at least 6 characters.', field: AuthField.password),
     'network-request-failed' => const AuthFailure('No connection. Check your internet and try again.'),
     'too-many-requests' => const AuthFailure('Too many attempts. Wait a few minutes, then try again.'),

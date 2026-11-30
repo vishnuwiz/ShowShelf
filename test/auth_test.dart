@@ -57,6 +57,13 @@ class FakeAuth implements AuthService {
   Future<void> sendReset(String email) async => calls.add('reset $email');
 
   @override
+  Future<void> signInWithGoogle() async {
+    calls.add('google');
+    _maybeFail();
+    _set(AppUser(uid: _user?.isGuest == true ? _user!.uid : 'u3', email: 'maya@gmail.com'));
+  }
+
+  @override
   Future<void> continueAsGuest() async {
     calls.add('guest');
     _set(const AppUser(uid: 'g1', isGuest: true));
@@ -170,6 +177,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(auth.calls, ['reset maya@example.com']);
     expect(find.textContaining('Reset link sent to maya@example.com'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('continue with Google opens the app', (tester) async {
+    final auth = FakeAuth();
+    await login(tester, auth);
+    await tester.tap(button('Continue with Google'));
+    await tester.pumpAndSettle();
+    expect(auth.calls, ['google']);
+    expect(find.byType(Shell), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('closing the Google window shows no error', (tester) async {
+    final auth = FakeAuth()..failNext = const AuthFailure.cancelled();
+    await login(tester, auth);
+    await tester.tap(button('Continue with Google'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('Something went wrong. Try again.'), findsNothing);
     await close(tester);
   });
 

@@ -5,6 +5,7 @@ import '../shell.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui/art.dart';
+import '../ui/brand_mark.dart';
 import '../ui/kit.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -46,11 +47,19 @@ class HomeScreen extends StatelessWidget {
                   border: Border.all(color: c.edge),
                 ),
                 alignment: Alignment.center,
-                child: CustomPaint(size: const Size.square(22), painter: _LogoPainter()),
+                child: const ShowShelfMark(width: 17, color: kCharcoal),
               ),
               const SizedBox(width: 9),
               Expanded(
-                child: Text('ShowShelf', style: ts(17, w: FontWeight.w700, ls: -.02)),
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: 'Show', style: TextStyle(color: c.text)),
+                      TextSpan(text: 'Shelf', style: TextStyle(color: c.accentInk)),
+                    ],
+                    style: ts(18, w: FontWeight.w700, ls: -.02).copyWith(fontFamily: 'Poppins'),
+                  ),
+                ),
               ),
               IconBtn(I.search, label: 'Search', onTap: () => openSearch(context)),
               const SizedBox(width: 8),
@@ -161,22 +170,6 @@ class HomeScreen extends StatelessWidget {
       ],
     );
   }
-}
-
-class _LogoPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / 24;
-    final p = Paint()..color = const Color(0xFF101114);
-    RRect r(double x, double y, double w, double h, double rad) => RRect.fromLTRBR(x * s, y * s, (x + w) * s, (y + h) * s, Radius.circular(rad * s));
-    canvas.drawRRect(r(3.5, 7, 4, 11, 1.2), p);
-    canvas.drawRRect(r(9.5, 4, 4, 14, 1.2), p);
-    canvas.drawPath(Path()..addPolygon([Offset(15.4 * s, 6.2 * s), Offset(18.9 * s, 5.3 * s), Offset(21.3 * s, 17 * s), Offset(17.8 * s, 17.9 * s)], true), p);
-    canvas.drawRRect(r(2.5, 19.3, 19, 1.8, .9), p);
-  }
-
-  @override
-  bool shouldRepaint(_) => false;
 }
 
 class _ContinueCard extends StatelessWidget {

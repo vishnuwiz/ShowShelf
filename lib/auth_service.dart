@@ -23,10 +23,14 @@ enum AuthField { email, password }
 
 /// A sign-in problem with a message that can be shown as written.
 class AuthFailure implements Exception {
-  const AuthFailure(this.message, {this.field});
+  const AuthFailure(this.message, {this.field, this.cancelled = false});
+
+  /// The person closed the Google window. Nothing to show.
+  const AuthFailure.cancelled() : this('', cancelled: true);
 
   final String message;
   final AuthField? field;
+  final bool cancelled;
 
   @override
   String toString() => 'AuthFailure($message)';
@@ -50,6 +54,10 @@ abstract class AuthService {
 
   /// Emails a reset link. Throws [AuthFailure].
   Future<void> sendReset(String email);
+
+  /// Google account sign-in. A guest keeps their shelf: Google is attached to
+  /// the guest sign-in. Throws [AuthFailure].
+  Future<void> signInWithGoogle();
 
   /// Throws [AuthFailure].
   Future<void> continueAsGuest();
