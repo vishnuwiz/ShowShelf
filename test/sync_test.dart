@@ -54,7 +54,7 @@ void main() {
     expect(s.dark, isFalse);
     expect(s.status, {'blade': 'plan'});
     expect(s.ratings, {'blade': 5});
-    expect(s.watched, {'harbor-1-1'});
+    expect(s.watched, {'severance-1-1'});
     expect(s.recents, ['Spy x Family']);
     s.dispose();
   });

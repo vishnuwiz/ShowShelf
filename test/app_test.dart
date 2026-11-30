@@ -30,7 +30,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1200));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Mark as watched'), findsOneWidget);
-    expect(find.text('Season 2 · Episode 4'), findsOneWidget);
+    expect(find.text('Season 2 · Episode 4'), findsWidgets); // the card, and an upcoming release with the same label
+    expect(find.text('Woe’s Hollow'), findsOneWidget); // episode 4's title, shown only on the card
   });
 
   testWidgets('mark as watched shows success, then advances the episode', (tester) async {
@@ -119,6 +120,8 @@ void main() {
     // A movie on the watchlist that is also in the Trending row, so it is on screen.
     final trending = ([...titles]..sort((a, b) => b.r.compareTo(a.r))).take(6);
     final movie = trending.firstWhere((t) => t.isMovie && seedStatus[t.id] == 'plan');
+    await tester.ensureVisible(find.text(movie.title).first); // the row scrolls sideways
+    await tester.pumpAndSettle();
     await tester.tap(find.text(movie.title).first);
     await tester.pumpAndSettle();
     expect(find.text('In your watchlist'), findsWidgets);
