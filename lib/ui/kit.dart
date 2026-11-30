@@ -785,7 +785,9 @@ class SsButton extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (leading != null) ...[leading!, const SizedBox(width: 10)],
-                  Text(label, style: ts(16, w: FontWeight.w700, color: fg)),
+                  Flexible(
+                    child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(16, w: FontWeight.w700, color: fg)),
+                  ),
                 ],
               ),
       ),
