@@ -2,9 +2,13 @@ name: CI
 
 on:
   push:
-    branches: ['feature/**', 'fix/**', 'chore/**']
+    branches: [main, 'feat/**', 'feature/**', 'fix/**', 'chore/**']
   pull_request:
     branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
