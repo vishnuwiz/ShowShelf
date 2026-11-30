@@ -67,4 +67,67 @@ void main() {
     expect(req.headers['Authorization'], 'Bearer aaa.bbb.ccc');
     expect(req.url.queryParameters.containsKey('api_key'), isFalse);
   });
+
+  test('loads backdrops and real episode details for a series, and falls back for the rest', () async {
+    final t = Tmdb(
+      key: 'abc123',
+      client: MockClient((req) async {
+        final p = req.url.path;
+        if (p.endsWith('/search/tv')) {
+          return http.Response(
+            jsonEncode({
+              'results': [
+                {'id': 42, 'name': 'Severance', 'poster_path': '/p.jpg', 'backdrop_path': '/b.jpg'},
+              ],
+            }),
+            200,
+          );
+        }
+        if (p.endsWith('/tv/42/season/1')) {
+          return http.Response(
+            jsonEncode({
+              'episodes': [
+                {'episode_number': 1, 'name': 'Good News About Hell', 'overview': 'Mark starts a new job.', 'runtime': 56, 'still_path': '/s1.jpg'},
+                {'episode_number': 2, 'name': 'Half Loop', 'overview': '', 'runtime': null, 'still_path': null},
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('{"episodes":[]}', 200); // season 2: nothing yet
+      }),
+    );
+    final show = byId('severance');
+    await t.loadAll([show]);
+
+    expect(t.backdropFor(show), 'https://image.tmdb.org/t/p/w780/b.jpg');
+    expect(t.episode(show, 1, 1)!.still, 'https://image.tmdb.org/t/p/w300/s1.jpg');
+    expect(t.episode(show, 1, 1)!.overview, 'Mark starts a new job.');
+    expect(t.titleOf(show, 1, 1), 'Good News About Hell');
+    expect(t.minutesOf(show, 1, 1), 56);
+    // No runtime from TMDB: the built-in estimate is used instead.
+    expect(t.minutesOf(show, 1, 2), epMin(show, 1, 2));
+    // Season 2 returned nothing: the built-in name is used.
+    expect(t.titleOf(show, 2, 1), epTitle(show, 2, 1));
+  });
+
+  test('movies never ask for episodes', () async {
+    final paths = <String>[];
+    final t = Tmdb(
+      key: 'abc123',
+      client: MockClient((req) async {
+        paths.add(req.url.path);
+        return http.Response(
+          jsonEncode({
+            'results': [
+              {'id': 7, 'title': 'Parasite', 'poster_path': '/par.jpg'},
+            ],
+          }),
+          200,
+        );
+      }),
+    );
+    await t.loadAll([byId('parasite')]);
+    expect(paths.any((p) => p.contains('/season/')), isFalse);
+  });
 }

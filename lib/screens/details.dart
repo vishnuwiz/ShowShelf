@@ -6,6 +6,7 @@ import '../data.dart';
 import '../shell.dart';
 import '../state.dart';
 import '../theme.dart';
+import '../tmdb.dart';
 import '../ui/art.dart';
 import '../ui/kit.dart';
 
@@ -61,7 +62,13 @@ class _DetailScaffoldState extends State<_DetailScaffold> {
                             final y = _scroll.hasClients && !still ? math.min(_scroll.offset, 300) * .4 : 0.0;
                             return Transform.translate(offset: Offset(0, y), child: child);
                           },
-                          child: ArtBox(Art.of(t)),
+                          child: ListenableBuilder(
+                            listenable: Tmdb.instance,
+                            builder: (_, _) {
+                              final bd = Tmdb.instance.backdropFor(t);
+                              return ArtBox(Art.of(t), child: bd == null ? null : RemoteArt(bd));
+                            },
+                          ),
                         ),
                       ),
                       Positioned.fill(
@@ -398,11 +405,15 @@ class _EpisodeRow extends StatelessWidget {
   final int season, ep;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Tmdb.instance, builder: (context, _) => _row(context));
+
+  Widget _row(BuildContext context) {
     final s = AppScope.of(context);
     final c = Ss.of(context);
     final w = s.isWatched(show.id, season, ep);
-    final title = epTitle(show, season, ep);
+    final info = Tmdb.instance.episode(show, season, ep);
+    final title = Tmdb.instance.titleOf(show, season, ep);
+    final overview = info?.overview ?? '';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
@@ -415,17 +426,23 @@ class _EpisodeRow extends StatelessWidget {
             radius: 10,
             width: 104,
             height: 58,
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(6, 0, 0, 5),
-                child: Text(
-                  'E$ep',
-                  style: ts(12, w: FontWeight.w700, color: Colors.white).copyWith(
-                    shadows: const [Shadow(color: Color(0x99000000), blurRadius: 4, offset: Offset(0, 1))],
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (info?.still != null) RemoteArt(info!.still!),
+                Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 0, 0, 5),
+                    child: Text(
+                      'E$ep',
+                      style: ts(12, w: FontWeight.w700, color: Colors.white).copyWith(
+                        shadows: const [Shadow(color: Color(0x99000000), blurRadius: 4, offset: Offset(0, 1))],
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
           const SizedBox(width: 12),
@@ -440,7 +457,11 @@ class _EpisodeRow extends StatelessWidget {
                   style: ts(15, w: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),
-                Text('S$season · E$ep · ${epMin(show, season, ep)} min', style: ts(13, color: c.sub)),
+                Text('S$season · E$ep · ${Tmdb.instance.minutesOf(show, season, ep)} min', style: ts(13, color: c.sub)),
+                if (overview.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(overview, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(12, color: c.sub, height: 1.3)),
+                ],
               ],
             ),
           ),

@@ -207,7 +207,7 @@ class Poster extends StatelessWidget {
       height: h,
       child: Stack(
         children: [
-          if (url != null) Positioned.fill(child: _PosterImage(url)),
+          if (url != null) Positioned.fill(child: RemoteArt(url)),
           if (title && url == null)
             Positioned(
               left: width * .08,
@@ -243,14 +243,14 @@ class PosterThumb extends StatelessWidget {
     listenable: Tmdb.instance,
     builder: (context, _) {
       final url = Tmdb.instance.posterFor(show);
-      return ArtBox(Art.of(show), radius: 8, width: width, height: width * 1.5, child: url == null ? null : _PosterImage(url));
+      return ArtBox(Art.of(show), radius: 8, width: width, height: width * 1.5, child: url == null ? null : RemoteArt(url));
     },
   );
 }
 
-/// Real poster artwork from [Show.poster]. If it cannot load, the painted art underneath shows.
-class _PosterImage extends StatelessWidget {
-  const _PosterImage(this.url);
+/// A network image (poster, backdrop or episode still). If it cannot load, the painted art underneath shows.
+class RemoteArt extends StatelessWidget {
+  const RemoteArt(this.url);
   final String url;
 
   @override

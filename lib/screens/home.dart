@@ -4,6 +4,7 @@ import '../data.dart';
 import '../shell.dart';
 import '../state.dart';
 import '../theme.dart';
+import '../tmdb.dart';
 import '../ui/art.dart';
 import '../ui/brand_mark.dart';
 import '../ui/kit.dart';
@@ -172,8 +173,16 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+/// Rebuilds when TMDB delivers the backdrop or episode details.
 class _ContinueCard extends StatelessWidget {
   const _ContinueCard();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Tmdb.instance, builder: (context, _) => const _ContinueCardBody());
+}
+
+class _ContinueCardBody extends StatelessWidget {
+  const _ContinueCardBody();
 
   @override
   Widget build(BuildContext context) {
@@ -211,7 +220,8 @@ class _ContinueCard extends StatelessWidget {
 
     final done = s.watchedCount(t) + (s.marking ? 1 : 0);
     final pct = done / t.totalEps;
-    final mins = epMin(t, nx.s, nx.e);
+    final mins = Tmdb.instance.minutesOf(t, nx.s, nx.e);
+    final backdrop = Tmdb.instance.backdropFor(t);
     final posText = s.marking ? '$mins of $mins min' : (s.pos > 0 ? '${(s.pos * mins).round()} of $mins min' : 'Not started');
 
     return SizedBox(
@@ -221,6 +231,7 @@ class _ContinueCard extends StatelessWidget {
         radius: 24,
         child: Stack(
           children: [
+            if (backdrop != null) Positioned.fill(child: RemoteArt(backdrop)),
             const Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -260,7 +271,7 @@ class _ContinueCard extends StatelessWidget {
                             style: ts(24, w: FontWeight.w700, ls: -.02, height: 1.15, color: Colors.white),
                           ),
                           const SizedBox(height: 1),
-                          Text(epTitle(t, nx.s, nx.e), style: ts(14, color: Colors.white.withValues(alpha: .85))),
+                          Text(Tmdb.instance.titleOf(t, nx.s, nx.e), style: ts(14, color: Colors.white.withValues(alpha: .85))),
                         ],
                       ),
                     ),

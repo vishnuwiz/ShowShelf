@@ -56,3 +56,5 @@ lib/
 3. In VS Code choose the "ShowShelf (with TMDB posters)" run configuration, or run `flutter run --dart-define-from-file=tmdb.json`.
 
 For release builds pass the same `--dart-define`. A key compiled into an app can be extracted, so use a key you are happy to rotate. Without a key the app makes no TMDB requests. TMDB's terms require the attribution line shown at the bottom of the Profile screen.
+
+With a key, TMDB also supplies each series' real episode names, runtimes, descriptions and stills, plus wide backdrop images on the details screen and Home card. If the app shows painted art and "Episode 1, Episode 2" style names, it was started without the key: look in the VS Code Debug Console for a line starting "TMDB:" (it says "no TMDB_API_KEY" when the key is missing, or the HTTP status when TMDB rejects it).
