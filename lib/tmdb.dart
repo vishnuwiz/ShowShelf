@@ -33,62 +33,127 @@ const _genres = {
   10752: 'War', 37: 'Western', 10759: 'Action', 10762: 'Kids', 10763: 'News', 10764: 'Reality', 10765: 'Sci-Fi', 10766: 'Soap', 10767: 'Talk', 10768: 'War',
 };
 
-/// Real artwork and episode details from TMDB (https://www.themoviedb.org).
+/// The catalogue: every title, poster, episode and release date comes from TMDB
+/// (https://www.themoviedb.org).
 ///
 /// Give the app a key at build time, and never commit it:
 ///
 ///     flutter run --dart-define-from-file=tmdb.json
 ///
 /// Both the short v3 API key and the long v4 "Read Access Token" work. With no key
-/// nothing is requested and the painted art and built-in episode names are used, so
-/// the app works offline. Every lookup that fails also falls back, never crashes.
+/// nothing is requested and the catalogue screens say so. Lookups that fail never crash.
 ///
 /// This product uses the TMDB API but is not endorsed or certified by TMDB.
 class Tmdb extends ChangeNotifier {
   Tmdb({String key = const String.fromEnvironment('TMDB_API_KEY'), http.Client? client}) : _key = key.trim(), _client = client ?? http.Client();
 
   /// The app-wide instance. Widgets listen to it and redraw when something arrives.
-  static final Tmdb instance = Tmdb();
+  /// Tests replace it with one backed by a fake client.
+  static Tmdb instance = Tmdb();
 
   static const _api = 'https://api.themoviedb.org/3';
   static const _img = 'https://image.tmdb.org/t/p';
 
   final String _key;
   final http.Client _client;
-  final Map<String, String> _posters = {}, _backdrops = {};
   final Map<String, TmdbEpisode> _episodes = {};
-  final Set<String> _tried = {};
-  bool _started = false;
+  final Map<String, Future<List<Show>>> _lists = {};
+
+  /// Next releases (episodes, seasons, films) for the titles passed to [syncUpcoming], soonest first.
+  List<Release> upcoming = const [];
+
+  /// True while [syncUpcoming] is fetching.
+  bool upcomingLoading = false;
+  String _upcomingFor = '';
 
   bool get enabled => _key.isNotEmpty;
 
-  /// The poster URL for [show]: TMDB's if it has arrived, otherwise [Show.poster].
-  String? posterFor(Show show) => _posters[show.id] ?? show.poster;
+  /// The poster URL for [show], or null when TMDB has none.
+  String? posterFor(Show show) => show.poster;
 
-  /// A wide backdrop image for [show], or null until TMDB has one.
-  String? backdropFor(Show show) => _backdrops[show.id] ?? show.backdrop;
+  /// A wide backdrop image for [show], or null when TMDB has none.
+  String? backdropFor(Show show) => show.backdrop;
 
   TmdbEpisode? episode(Show show, int season, int ep) => _episodes['${show.id}-$season-$ep'];
 
-  /// Episode name from TMDB, else the built-in one.
+  /// Episode name from TMDB, else its number.
   String titleOf(Show show, int season, int ep) {
     final n = episode(show, season, ep)?.name.trim() ?? '';
-    return n.isEmpty ? epTitle(show, season, ep) : n;
+    return n.isEmpty ? 'Episode $ep' : n;
   }
 
-  /// Episode length from TMDB, else the built-in estimate.
-  int minutesOf(Show show, int season, int ep) => episode(show, season, ep)?.runtime ?? epMin(show, season, ep);
+  /// Episode length in minutes from TMDB, or null when TMDB does not know it.
+  int? minutesOf(Show show, int season, int ep) {
+    final m = episode(show, season, ep)?.runtime ?? show.epRun;
+    return m > 0 ? m : null;
+  }
 
-  /// Looks up every title once. Safe to call repeatedly; failures leave the painted art.
-  Future<void> loadAll([Iterable<Show> shows = titles]) async {
-    if (!enabled) {
-      debugPrint('TMDB: no TMDB_API_KEY, so painted posters are used. Run with --dart-define-from-file=tmdb.json to load real artwork.');
-      return;
+  /// A page of titles from a TMDB list endpoint, such as `/trending/all/week` or `/movie/popular`.
+  /// [movie] says what the endpoint returns; null means mixed results that carry a media_type.
+  /// Results are kept for the session. Throws [TmdbException] when TMDB cannot answer.
+  Future<List<Show>> list(String path, {Map<String, String> params = const {}, bool? movie}) {
+    if (!enabled) return Future.error(TmdbException('No TMDB API key. Run with --dart-define-from-file=tmdb.json to load the catalogue.'));
+    final key = '$path?${(params.entries.map((e) => '${e.key}=${e.value}').toList()..sort()).join('&')}';
+    return _lists[key] ??= () async {
+      Map<String, dynamic>? j;
+      try {
+        j = await _get(path, params);
+      } catch (e) {
+        debugPrint('TMDB: $path failed: $e');
+      }
+      if (j == null) {
+        _lists.remove(key); // let the next visit try again
+        throw TmdbException('TMDB could not answer. Check your connection.');
+      }
+      return [
+        for (final r in ((j['results'] as List?) ?? const []).whereType<Map>())
+          if (r['id'] is num && (movie != null || r['media_type'] == 'movie' || r['media_type'] == 'tv'))
+            _remember(_summary(r, isMovie: movie ?? r['media_type'] == 'movie')),
+      ];
+    }();
+  }
+
+  /// Titles TMDB recommends alongside [show].
+  Future<List<Show>> similar(Show show) =>
+      list('/${show.isMovie ? 'movie' : 'tv'}/${show.id.substring(1)}/recommendations', movie: show.isMovie);
+
+  /// Fetches the next release of every title in [shows]: the next episode of a series and the
+  /// release date of a film that is not out yet. Does nothing when the set of titles is unchanged.
+  Future<void> syncUpcoming(Iterable<Show> shows) async {
+    final list = shows.where((s) => s.isRemote).toList();
+    final key = (list.map((s) => s.id).toList()..sort()).join(',');
+    if (!enabled || key == _upcomingFor) return;
+    _upcomingFor = key;
+    upcomingLoading = true;
+    notifyListeners();
+    final found = <Release>[];
+    await Future.wait(list.map((s) async {
+      try {
+        final r = await _nextRelease(s);
+        if (r != null) found.add(r);
+      } catch (e) {
+        debugPrint('TMDB: no release date for ${s.title}: $e');
+      }
+    }));
+    if (key != _upcomingFor) return; // the library changed while this ran
+    upcoming = found..sort((a, b) => a.d.compareTo(b.d));
+    upcomingLoading = false;
+    notifyListeners();
+  }
+
+  Future<Release?> _nextRelease(Show s) async {
+    final j = await _get('/${s.isMovie ? 'movie' : 'tv'}/${s.id.substring(1)}');
+    if (j == null) return null;
+    if (s.isMovie) {
+      final d = DateTime.tryParse('${j['release_date'] ?? ''}');
+      return d != null && !d.isBefore(today) ? Release(d, s.id, 'Release day', RelType.movie) : null;
     }
-    if (_started) return;
-    _started = true;
-    await Future.wait(shows.map(load));
-    debugPrint('TMDB: loaded ${_posters.length} posters and ${_episodes.length} episodes.');
+    final next = j['next_episode_to_air'];
+    if (next is! Map) return null;
+    final d = DateTime.tryParse('${next['air_date'] ?? ''}');
+    final sn = next['season_number'], en = next['episode_number'];
+    if (d == null || sn is! num || en is! num) return null;
+    return Release(d, s.id, 'Season $sn · Episode $en', en == 1 ? RelType.season : RelType.ep);
   }
 
   /// Movies, series and people matching [query]. Throws [TmdbException] when TMDB cannot answer.
@@ -131,6 +196,9 @@ class Tmdb extends ChangeNotifier {
     ];
     final anime = !isMovie && genres.any((g) => g['id'] == 16) && j['original_language'] == 'ja';
     final overview = (j['overview'] as String?)?.trim() ?? '';
+    final runs = ((j['episode_run_time'] as List?) ?? const []).whereType<num>();
+    final last = j['last_episode_to_air'];
+    final epRun = runs.isNotEmpty ? runs.first.toInt() : (last is Map && last['runtime'] is num ? (last['runtime'] as num).toInt() : 0);
     final full = _remember(
       Show(
         id: s.id,
@@ -142,7 +210,6 @@ class Tmdb extends ChangeNotifier {
         r: s.r,
         h: s.h,
         v: s.v,
-        cast: const [],
         castNames: cast,
         dir: dir ?? '',
         syn: overview.isEmpty ? s.syn : overview,
@@ -151,10 +218,19 @@ class Tmdb extends ChangeNotifier {
         poster: s.poster,
         backdrop: s.backdrop,
         detailed: true,
+        epRun: isMovie ? 0 : epRun,
       ),
     );
-    if (!isMovie) unawaited(_loadSeasons(full, tid));
+    if (!isMovie) unawaited(loadEpisodes(full));
     return full;
+  }
+
+  final Set<String> _episodesTried = {};
+
+  /// Loads episode names, runtimes and stills for every season of [show], once per session.
+  Future<void> loadEpisodes(Show show) async {
+    if (!enabled || show.isMovie || !show.isRemote || !_episodesTried.add(show.id)) return;
+    await _loadSeasons(show, int.parse(show.id.substring(1)));
   }
 
   Future<void> _loadSeasons(Show show, int tvId) async {
@@ -191,33 +267,11 @@ class Tmdb extends ChangeNotifier {
       r: ((r['vote_average'] as num?) ?? 0).toDouble(),
       h: (tid * 37) % 360,
       v: tid % 4,
-      cast: const [],
       dir: '',
       syn: (r['overview'] as String?) ?? '',
       poster: pp is String ? '$_img/w500$pp' : null,
       backdrop: bp is String ? '$_img/w780$bp' : null,
     );
-  }
-
-  Future<void> load(Show show) async {
-    if (!enabled || !_tried.add(show.id)) return;
-    try {
-      final hit = await _find(show);
-      if (hit == null) {
-        debugPrint('TMDB: no match for ${show.title}');
-        return;
-      }
-      _posters[show.id] = '$_img/w500${hit.poster}';
-      if (hit.backdrop != null) _backdrops[show.id] = '$_img/w780${hit.backdrop}';
-      notifyListeners();
-      if (!show.isMovie && hit.id != null) {
-        for (var s = 1; s <= show.seasons.length; s++) {
-          await _loadSeason(show, s, hit.id!);
-        }
-      }
-    } catch (e) {
-      debugPrint('TMDB lookup failed for ${show.title}: $e');
-    }
   }
 
   Future<void> _loadSeason(Show show, int season, int tvId) async {
@@ -241,43 +295,6 @@ class Tmdb extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<_Hit?> _find(Show show) async {
-    final tv = !show.isMovie;
-    // Anime and series are TV on TMDB. Try the full title first, then the part before a colon.
-    final names = {show.title, show.title.split(':').first.trim()};
-    _Hit? nearest; // first result with a poster for the right year, if no title matches exactly
-    for (final name in names) {
-      for (final withYear in [true, false]) {
-        final j = await _get('/search/${tv ? 'tv' : 'movie'}', {
-          'query': name,
-          'include_adult': 'false',
-          if (withYear) (tv ? 'first_air_date_year' : 'primary_release_year'): '${show.year}',
-        });
-        if (j == null) return null; // bad key or rate limit: stop trying
-        final results = ((j['results'] as List?) ?? const []).whereType<Map>();
-        if (withYear && nearest == null) {
-          for (final r in results) {
-            final poster = r['poster_path'];
-            if (poster is String) {
-              final bd = r['backdrop_path'], id = r['id'];
-              nearest = _Hit(id is int ? id : null, poster, bd is String ? bd : null);
-              break;
-            }
-          }
-        }
-        for (final r in results) {
-          final poster = r['poster_path'];
-          if (poster is String && _sameTitle(name, '${r[tv ? 'name' : 'title'] ?? ''}')) {
-            final bd = r['backdrop_path'];
-            final id = r['id'];
-            return _Hit(id is int ? id : null, poster, bd is String ? bd : null);
-          }
-        }
-      }
-    }
-    return nearest;
-  }
-
   Future<Map<String, dynamic>?> _get(String path, [Map<String, String> params = const {}]) async {
     final q = {...params, if (_isV3) 'api_key': _key};
     final uri = Uri.parse('$_api$path').replace(queryParameters: q.isEmpty ? null : q);
@@ -293,16 +310,4 @@ class Tmdb extends ChangeNotifier {
   // v3 keys are short hex strings sent as ?api_key=; v4 tokens are JWTs sent as a bearer header.
   bool get _isV3 => !_key.contains('.');
   Map<String, String> get _headers => _isV3 ? const {} : {'Authorization': 'Bearer $_key', 'accept': 'application/json'};
-
-  static String _norm(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
-
-  /// Guards against a wrong poster: the result must have the same title as the search.
-  static bool _sameTitle(String a, String b) => _norm(a) == _norm(b);
-}
-
-class _Hit {
-  const _Hit(this.id, this.poster, this.backdrop);
-  final int? id;
-  final String poster;
-  final String? backdrop;
 }

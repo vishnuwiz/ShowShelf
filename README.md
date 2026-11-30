@@ -14,18 +14,18 @@ Requires Flutter 3.50+ (Material comes from the `material_ui` package).
 
 ## What is in it
 
-Eight screens, all wired to one shared state:
+After sign-in, a first-time user creates a profile (display name, unique username, avatar from a grid). Then eight screens, all wired to one shared state:
 
 | Screen | Interactions |
 |---|---|
-| Home | Continue watching card with **Mark as watched** (success state, then advances to the next episode), series progress ring, Up next with reminder toggles, library counters that count up and open the filtered Library, Recently watched. Skeleton on first load. |
-| Discover | All / Movies / Series / Anime filters, trending, popular rows, top rated, genre tiles that open Search. |
+| Home | Continue watching card for your most recent in-progress series with **Mark as watched** (success state, then advances to the next episode), series progress ring, Up next from TMDB's next-episode dates with reminder toggles, library counters that open the filtered Library, Recently watched. Skeletons while the library loads, empty states for a new shelf. |
+| Discover | All / Movies / Series / Anime filters over TMDB trending, popular and top-rated lists, genre tiles that open Search. Skeleton rows while loading, per-list retry. |
 | Movie details | Parallax backdrop, watchlist toggle with toast, watch status segmented control, 5-star rating, cast, similar titles. |
 | Series details | Progress bar, season chips, per-episode watched toggles, **Mark season watched**, "Season N complete" pill with one expanding ring. |
 | Library | Status tabs, in-library search, sort cycle (Recent, A to Z, Rating), grid/list view, animated empty shelf. |
-| Calendar | Month navigation (Monday start), release dots, today ring, day list with reminder switches, empty day state. |
-| Profile | Count-up stats, tappable monthly chart, year and genre bars, actors, recently completed, dark/light switch, new-user preview toggle. |
-| Search | Recent searches (remove, clear all), trending searches, suggestions, results grouped Movies / TV shows / People, no-results state. |
+| Calendar | Month navigation (Monday start) from the current month, dots for the next episode or release date TMDB lists for titles on your shelf, today ring, day list with reminder switches, empty day state. |
+| Profile | Avatar, display name, @username and join date with Edit. Stats worked out from your shelf (movies, series completed, episodes, watch time), favourite genres, most-watched actors, recently completed. Empty state for a new shelf, account and dark/light switch. |
+| Search | Recent searches (remove, clear all), TMDB's trending titles as quick searches, suggestions, results grouped Movies / TV shows / People, no-results state. |
 
 Motion stays within 200 to 400 ms with spring easing on presses, toggles and the nav indicator. Every animation collapses to instant when the OS asks for reduced motion.
 
@@ -45,9 +45,9 @@ lib/
 
 ## Notes
 
-- The catalogue in `lib/data.dart` is real: movies, series and anime with their real years, runtimes, cast and creators. Ratings are approximate TMDB-style averages, and the synopses are written for ShowShelf. Only Severance has real episode titles; other series show "Episode N".
-- Posters are painted in code by default (gradient, light source, silhouette, title type). With a TMDB key the app fetches each title's real poster in the background (`lib/tmdb.dart`); the painted poster shows while loading or if anything fails.
-- The release calendar and the Profile stats are demo placeholders, pinned to 20 November 2026. They are not real schedules or viewing history. Changes reset on restart.
+- There is no built-in or sample content. Every title, poster, episode and release date comes from TMDB (`lib/tmdb.dart`); without a TMDB key the catalogue screens say it is not connected.
+- Each person's library is one Firestore document, `users/{uid}`. Their profile is `profiles/{uid}`, and each username is claimed by `usernames/{username}` in the same transaction, so usernames stay unique. Deploy `firestore.rules` after changing it: `firebase deploy --only firestore:rules`.
+- Avatars are original faces painted in code (`lib/ui/avatars.dart`). Posters fall back to painted art when TMDB has no image.
 - Fonts (Inter, Poppins, Bebas Neue, Fraunces ExtraBold) are bundled under `assets/fonts` with their OFL licences.
 
 ## TMDB posters

@@ -4,6 +4,7 @@ import '../data.dart';
 import '../shell.dart';
 import '../state.dart';
 import '../theme.dart';
+import '../tmdb.dart';
 import '../ui/kit.dart';
 
 class CalendarScreen extends StatefulWidget {
@@ -13,9 +14,9 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
-  int offset = 0; // months from November 2026, -2..3
+  int offset = 0; // months from the current one, -2..3
   bool forward = true;
-  DateTime day = DateTime(2026, 11, 23);
+  DateTime day = today;
 
   void _move(int dir) {
     final o = offset + dir;
@@ -23,18 +24,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
     setState(() {
       offset = o;
       forward = dir > 0;
-      day = DateTime(2026, 11 + o, 1);
+      day = o == 0 ? today : DateTime(today.year, today.month + o, 1);
     });
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Tmdb.instance, builder: (context, _) => _build(context));
+
+  Widget _build(BuildContext context) {
     final s = AppScope.of(context);
     final c = Ss.of(context);
     final top = MediaQuery.paddingOf(context).top;
-    final first = DateTime(2026, 11 + offset, 1);
+    final first = DateTime(today.year, today.month + offset, 1);
     final dim = DateUtils.getDaysInMonth(first.year, first.month);
     final lead = first.weekday - 1; // Monday start
+    final releases = Tmdb.instance.upcoming.where((r) => remoteShows.containsKey(r.id)).toList();
+    final loading = s.loading || Tmdb.instance.upcomingLoading;
     bool hasRelease(DateTime d) => releases.any((r) => DateUtils.isSameDay(r.d, d));
     final items = releases.where((r) => DateUtils.isSameDay(r.d, day)).toList();
 
@@ -100,7 +105,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
         ),
         H2(DateUtils.isSameDay(day, today) ? 'Today' : fmtDay(day), top: 22),
-        if (items.isEmpty)
+        if (loading)
+          for (var i = 0; i < 2; i++) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 10), child: Shimmer(width: null, height: 68, radius: 18))
+        else if (items.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
             child: Column(
@@ -113,7 +120,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 const SizedBox(height: 12),
                 Text('Nothing releases on this day', style: ts(16, w: FontWeight.w600)),
                 const SizedBox(height: 4),
-                Text('Days with a dot have new releases.', style: ts(14, color: c.sub)),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 280),
+                  child: Text(
+                    s.status.isEmpty ? 'Add series and films to your shelf to see their release dates here.' : 'Days with a dot have new episodes or films from your shelf.',
+                    textAlign: TextAlign.center,
+                    style: ts(14, color: c.sub, height: 1.4),
+                  ),
+                ),
               ],
             ),
           )
@@ -129,7 +143,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       byId(r.id),
                       thumb: 48,
                       line2: r.label,
-                      line3: '${r.kindLabel} · ${r.time}',
+                      line3: r.kindLabel,
                       onTap: () => openTitle(context, r.id),
                       trailing: SsSwitch(on: s.reminders.contains(r.key), label: 'Remind me about ${byId(r.id).title}', onTap: () => s.toggleReminder(r.key)),
                     ),

@@ -6,8 +6,12 @@ import 'package:http/testing.dart';
 import 'package:showshelf/data.dart';
 import 'package:showshelf/tmdb.dart';
 
+import 'fakes.dart';
+
 void main() {
-  test('without a key it makes no requests and keeps the painted poster', () async {
+  tearDown(remoteShows.clear);
+
+  test('without a key it makes no requests and the catalogue reports why', () async {
     var calls = 0;
     final t = Tmdb(
       key: '',
@@ -16,42 +20,11 @@ void main() {
         return http.Response('{}', 200);
       }),
     );
-    await t.loadAll();
-    expect(calls, 0);
     expect(t.enabled, isFalse);
-    expect(t.posterFor(byId('parasite')), isNull);
-  });
-
-  test('finds a poster by exact title, tv for series, and ignores look-alike results', () async {
-    final seen = <Uri>[];
-    final t = Tmdb(
-      key: 'abc123',
-      client: MockClient((req) async {
-        seen.add(req.url);
-        final tv = req.url.path.endsWith('/search/tv');
-        return http.Response(
-          jsonEncode({
-            'results': [
-              {tv ? 'name' : 'title': 'Something Else', 'poster_path': '/wrong.jpg'},
-              {tv ? 'name' : 'title': tv ? 'Severance' : 'Parasite', 'poster_path': tv ? '/sev.jpg' : '/par.jpg'},
-            ],
-          }),
-          200,
-        );
-      }),
-    );
-    await t.loadAll([byId('parasite'), byId('severance')]);
-    expect(t.posterFor(byId('parasite')), 'https://image.tmdb.org/t/p/w500/par.jpg');
-    expect(t.posterFor(byId('severance')), 'https://image.tmdb.org/t/p/w500/sev.jpg');
-    expect(seen.first.queryParameters['api_key'], 'abc123');
-    expect(seen.first.queryParameters['primary_release_year'], '2019');
-    expect(seen.any((u) => u.path.endsWith('/search/tv') && u.queryParameters['first_air_date_year'] == '2022'), isTrue);
-  });
-
-  test('a failing request leaves the painted poster', () async {
-    final t = Tmdb(key: 'abc123', client: MockClient((_) async => http.Response('nope', 401)));
-    await t.loadAll([byId('parasite')]);
-    expect(t.posterFor(byId('parasite')), isNull);
+    await expectLater(t.list('/movie/popular', movie: true), throwsA(isA<TmdbException>()));
+    await t.syncUpcoming([betaSeries]);
+    expect(calls, 0);
+    expect(t.upcoming, isEmpty);
   });
 
   test('a v4 token is sent as a bearer header, not in the URL', () async {
@@ -63,32 +36,52 @@ void main() {
         return http.Response('{"results":[]}', 200);
       }),
     );
-    await t.load(byId('parasite'));
+    await t.search('anything');
     expect(req.headers['Authorization'], 'Bearer aaa.bbb.ccc');
     expect(req.url.queryParameters.containsKey('api_key'), isFalse);
   });
 
-  test('loads backdrops and real episode details for a series, and falls back for the rest', () async {
+  test('lists read mixed results, remember the titles and are fetched once', () async {
+    final log = <Uri>[];
+    final t = fakeTmdb(log: log);
+    final a = await t.list('/trending/all/week');
+    final b = await t.list('/trending/all/week');
+    expect(a.map((s) => s.id), ['m100', 't200']);
+    expect(a.first.isMovie, isTrue);
+    expect(identical(a, b), isTrue);
+    expect(log.where((u) => u.path.endsWith('/trending/all/week')), hasLength(1));
+    expect(log.first.queryParameters['api_key'], 'testkey');
+    expect(byId('t200').title, 'Beta Series');
+  });
+
+  test('anime is told apart from other series', () async {
+    final list = await fakeTmdb().list('/discover/tv', params: {'with_genres': '16'}, movie: false);
+    expect(list.single.kind, Kind.anime);
+  });
+
+  test('a failed list is not kept, so the next visit tries again', () async {
+    var calls = 0;
+    final t = Tmdb(
+      key: 'abc123',
+      client: MockClient((_) async {
+        calls++;
+        return calls == 1 ? http.Response('down', 503) : http.Response(jsonEncode({'results': [movieJson(1, 'Later')]}), 200);
+      }),
+    );
+    await expectLater(t.list('/movie/popular', movie: true), throwsA(isA<TmdbException>()));
+    expect((await t.list('/movie/popular', movie: true)).single.title, 'Later');
+  });
+
+  test('episode names, runtimes and stills come from TMDB, with plain fallbacks', () async {
     final t = Tmdb(
       key: 'abc123',
       client: MockClient((req) async {
-        final p = req.url.path;
-        if (p.endsWith('/search/tv')) {
-          return http.Response(
-            jsonEncode({
-              'results': [
-                {'id': 42, 'name': 'Severance', 'poster_path': '/p.jpg', 'backdrop_path': '/b.jpg'},
-              ],
-            }),
-            200,
-          );
-        }
-        if (p.endsWith('/tv/42/season/1')) {
+        if (req.url.path.endsWith('/tv/42/season/1')) {
           return http.Response(
             jsonEncode({
               'episodes': [
-                {'episode_number': 1, 'name': 'Good News About Hell', 'overview': 'Mark starts a new job.', 'runtime': 56, 'still_path': '/s1.jpg'},
-                {'episode_number': 2, 'name': 'Half Loop', 'overview': '', 'runtime': null, 'still_path': null},
+                {'episode_number': 1, 'name': 'Opening', 'overview': 'It begins.', 'runtime': 56, 'still_path': '/s1.jpg'},
+                {'episode_number': 2, 'name': 'Middle', 'overview': '', 'runtime': null, 'still_path': null},
               ],
             }),
             200,
@@ -97,38 +90,39 @@ void main() {
         return http.Response('{"episodes":[]}', 200); // season 2: nothing yet
       }),
     );
-    final show = byId('severance');
-    await t.loadAll([show]);
+    const show = Show(id: 't42', kind: Kind.series, title: 'Show', pt: 'Show', year: 2022, genre: '', r: 0, h: 0, v: 0, dir: '', syn: '', seasons: [2, 1], detailed: true);
+    await t.loadEpisodes(show);
 
-    expect(t.backdropFor(show), 'https://image.tmdb.org/t/p/w780/b.jpg');
     expect(t.episode(show, 1, 1)!.still, 'https://image.tmdb.org/t/p/w300/s1.jpg');
-    expect(t.episode(show, 1, 1)!.overview, 'Mark starts a new job.');
-    expect(t.titleOf(show, 1, 1), 'Good News About Hell');
+    expect(t.episode(show, 1, 1)!.overview, 'It begins.');
+    expect(t.titleOf(show, 1, 1), 'Opening');
     expect(t.minutesOf(show, 1, 1), 56);
-    // No runtime from TMDB: the built-in estimate is used instead.
-    expect(t.minutesOf(show, 1, 2), epMin(show, 1, 2));
-    // Season 2 returned nothing: the built-in name is used.
-    expect(t.titleOf(show, 2, 1), epTitle(show, 2, 1));
+    // No runtime anywhere: unknown, not estimated.
+    expect(t.minutesOf(show, 1, 2), isNull);
+    // Season 2 returned nothing: just the number.
+    expect(t.titleOf(show, 2, 1), 'Episode 1');
   });
 
-  test('movies never ask for episodes', () async {
-    final paths = <String>[];
-    final t = Tmdb(
-      key: 'abc123',
-      client: MockClient((req) async {
-        paths.add(req.url.path);
-        return http.Response(
-          jsonEncode({
-            'results': [
-              {'id': 7, 'title': 'Parasite', 'poster_path': '/par.jpg'},
-            ],
-          }),
-          200,
-        );
-      }),
-    );
-    await t.loadAll([byId('parasite')]);
-    expect(paths.any((p) => p.contains('/season/')), isFalse);
+  test('an episode without its own runtime uses the series typical length', () {
+    expect(Tmdb(key: '').minutesOf(betaSeries, 1, 1), 45);
+  });
+
+  test('upcoming lists the next episode of a series and films not out yet', () async {
+    final t = fakeTmdb(nextAir: today.add(const Duration(days: 3)));
+    await t.syncUpcoming([betaSeries, alphaMovie]); // Alpha Movie came out in 2020
+    expect(t.upcoming, hasLength(1));
+    final r = t.upcoming.single;
+    expect(r.id, 't200');
+    expect(r.label, 'Season 2 · Episode 2');
+    expect(r.d, today.add(const Duration(days: 3)));
+    expect(t.upcomingLoading, isFalse);
+  });
+
+  test('details read the typical episode length', () async {
+    remoteShows['t200'] = const Show(id: 't200', kind: Kind.series, title: 'Beta Series', pt: 'Beta Series', year: 2021, genre: '', r: 8, h: 0, v: 0, dir: '', syn: '');
+    final full = await fakeTmdb().details(byId('t200'));
+    expect(full.epRun, 45);
+    expect(full.seasons, [3, 2]);
   });
 
   test('search returns real movies, series and people, and remembers them', () async {
@@ -157,7 +151,6 @@ void main() {
     expect(r.people, ['Brad Pitt']);
     expect(byId('m550').title, 'Fight Club');
     expect(t.posterFor(byId('m550')), isNotNull);
-    remoteShows.clear();
   });
 
   test('details fill in cast, director and seasons for a searched series', () async {
@@ -191,13 +184,12 @@ void main() {
         return http.Response('{"episodes":[]}', 200);
       }),
     );
-    remoteShows['t1396'] = const Show(id: 't1396', kind: Kind.series, title: 'Breaking Bad', pt: 'Breaking Bad', year: 2008, genre: 'Drama', r: 8.9, h: 1, v: 1, cast: [], dir: '', syn: '');
+    remoteShows['t1396'] = const Show(id: 't1396', kind: Kind.series, title: 'Breaking Bad', pt: 'Breaking Bad', year: 2008, genre: 'Drama', r: 8.9, h: 1, v: 1, dir: '', syn: '');
     final full = await t.details(byId('t1396'));
     expect(full.seasons, [7, 13]);
     expect(full.dir, 'Vince Gilligan');
     expect(full.castNames, ['Bryan Cranston']);
     expect(full.detailed, isTrue);
-    remoteShows.clear();
   });
 
   test('a search that fails throws instead of showing nothing', () async {

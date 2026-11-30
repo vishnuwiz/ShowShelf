@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -83,6 +85,9 @@ class _ShellState extends State<Shell> {
       _epoch = s.tabEpoch;
       _nav = GlobalKey<NavigatorState>();
     }
+    // Keep next-episode and release dates in step with the shelf (a no-op when it has not changed).
+    final shelf = [for (final t in s.library) if (s.status[t.id] != 'dropped') t];
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(Tmdb.instance.syncUpcoming(shelf)));
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: c.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: PopScope(

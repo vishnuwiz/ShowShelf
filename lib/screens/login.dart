@@ -161,7 +161,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ],
                   const SizedBox(height: 20),
-                  _Field(
+                  LabeledField(
                     label: 'Email',
                     controller: _email,
                     error: _emailErr,
@@ -173,7 +173,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     },
                   ),
                   const SizedBox(height: 14),
-                  _Field(
+                  LabeledField(
                     label: 'Password',
                     controller: _password,
                     error: _passErr,
@@ -208,8 +208,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     )
                   else
                     const SizedBox(height: 8),
-                  if (_formErr != null) _Note(_formErr!, error: true),
-                  if (_info != null) _Note(_info!),
+                  if (_formErr != null) FormNote(_formErr!, error: true),
+                  if (_info != null) FormNote(_info!),
                   const SizedBox(height: 6),
                   SsButton(label: _create ? 'Create account' : 'Sign in', busy: _busy, onTap: _submit),
                   const SizedBox(height: 22),
@@ -261,8 +261,8 @@ class _LoginScreenState extends State<LoginScreen> {
 Color _errColor(Ss c) => c.isDark ? const Color(0xFFFF8A80) : const Color(0xFFC62828);
 
 /// Inline message under the form. Error or info, never colour alone: it has an icon.
-class _Note extends StatelessWidget {
-  const _Note(this.text, {this.error = false});
+class FormNote extends StatelessWidget {
+  const FormNote(this.text, {super.key, this.error = false});
   final String text;
   final bool error;
 
@@ -291,8 +291,9 @@ class _Note extends StatelessWidget {
 }
 
 /// Labelled text field on a card surface with a lime focus ring.
-class _Field extends StatefulWidget {
-  const _Field({
+class LabeledField extends StatefulWidget {
+  const LabeledField({
+    super.key,
     required this.label,
     required this.controller,
     this.error,
@@ -316,10 +317,10 @@ class _Field extends StatefulWidget {
   final Widget? trailing;
 
   @override
-  State<_Field> createState() => _FieldState();
+  State<LabeledField> createState() => _LabeledFieldState();
 }
 
-class _FieldState extends State<_Field> {
+class _LabeledFieldState extends State<LabeledField> {
   final _focus = FocusNode();
 
   @override
@@ -377,7 +378,7 @@ class _FieldState extends State<_Field> {
             ],
           ),
         ),
-        if (err != null) _Note(err, error: true) else if (widget.help != null) Padding(
+        if (err != null) FormNote(err, error: true) else if (widget.help != null) Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(widget.help!, style: ts(13, color: c.sub)),
         ),

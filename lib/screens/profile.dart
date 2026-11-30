@@ -1,11 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../account.dart';
 import '../data.dart';
+import '../profile.dart';
 import '../shell.dart';
 import '../state.dart';
 import '../theme.dart';
+import '../tmdb.dart';
+import '../ui/avatars.dart';
 import '../ui/kit.dart';
 import 'account.dart';
+import 'profile_setup.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -16,18 +21,11 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProviderStateMixin {
   // One clock drives the count-up (0-900ms) and the staggered bars.
   late final _clock = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
-  int bar = 9; // selected month (October)
-
-  static const _months = [18, 22, 31, 27, 35, 29, 41, 38, 33, 44, 36, 24];
-  static const _m = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-  static const _years = [('2024', 301), ('2025', 466), ('2026', 412)];
-  static const _genres = [('Drama', 34), ('Sci-Fi', 24), ('Thriller', 18), ('Mystery', 12), ('Anime', 12)];
-  static const _actors = [('ana', 2), ('zendaya', 1), ('timothee', 1), ('adam', 1)];
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_clock.status == AnimationStatus.dismissed) {
+    if (_clock.status == AnimationStatus.dismissed && !AppScope.of(context).loading) {
       MediaQuery.of(context).disableAnimations ? _clock.value = 1 : _clock.forward();
     }
   }
@@ -41,214 +39,202 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
   /// Progress of a segment of the clock, in ms.
   double _seg(int start, int dur, [Curve curve = kEase]) => curve.transform(((_clock.value * 1400 - start) / dur).clamp(0.0, 1.0));
 
+  void _edit(AccountScope scope, Profile p) => Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => ProfileSetupScreen(store: scope.profiles!, initial: p, onSaved: (np) => scope.setProfile?.call(np)),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final c = Ss.of(context);
     final top = MediaQuery.paddingOf(context).top;
+    final scope = AccountScope.maybeOf(context);
+    final profile = scope?.profile;
+    final st = _Stats.of(s);
 
     return AnimatedBuilder(
       animation: _clock,
       builder: (context, _) {
         final k = _seg(0, 900, Curves.easeOutCubic);
-        final stats = [
-          ('${(128 * k).round()}', 'Movies watched'),
-          ('${(31 * k).round()}', 'Series completed'),
-          (_thousands((1284 * k).round()), 'Episodes watched'),
-          ('${_thousands((1179 * k).round())} h', 'Total watch time'),
+        final tiles = [
+          ('${(st.movies * k).round()}', 'Movies watched'),
+          ('${(st.seriesDone * k).round()}', 'Series completed'),
+          (_thousands((st.episodes * k).round()), 'Episodes watched'),
+          (_duration((st.minutes * k).round()), 'Watch time'),
         ];
         return ListView(
           padding: EdgeInsets.only(top: top + 20, bottom: 32),
           children: [
-            px(
-              Row(
-                children: [
-                  Container(
-                    width: 68,
-                    height: 68,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: hsl(262, 40, 38)),
-                    child: Text(
-                      'M',
-                      style: ts(28, w: FontWeight.w700, color: Colors.white),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const H1('Maya Rao', size: 26),
-                        const SizedBox(height: 2),
-                        Text('@mayawatches · joined 2023', style: ts(14, color: c.sub)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            for (var r = 0; r < 2; r++)
-              Padding(
-                padding: EdgeInsets.fromLTRB(20, r * 10, 20, 0),
-                child: Row(
+            if (profile != null)
+              px(
+                Row(
                   children: [
-                    for (var k2 = 0; k2 < 2; k2++) ...[
-                      if (k2 > 0) const SizedBox(width: 10),
-                      Expanded(
+                    ProfileAvatar(profile.avatar, size: 72, label: 'Your avatar'),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          H1(profile.displayName, size: 26),
+                          const SizedBox(height: 2),
+                          Text(
+                            ['@${profile.username}', if (profile.joined case final j?) 'joined ${monthNames[j.month - 1]} ${j.year}'].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ts(14, color: c.sub),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (scope?.profiles != null) ...[
+                      const SizedBox(width: 8),
+                      Tap(
+                        label: 'Edit profile',
+                        onTap: () => _edit(scope!, profile),
                         child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: cardDeco(c, 18),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              FittedBox(
-                                child: Text(stats[r * 2 + k2].$1, style: ts(30, w: FontWeight.w700, ls: -.03, height: 1, tab: true)),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                stats[r * 2 + k2].$2,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: ts(13, w: FontWeight.w500, color: c.sub),
-                              ),
-                            ],
+                          height: 40,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: c.isDark ? c.line : c.edge),
                           ),
+                          child: Text('Edit', style: ts(14, w: FontWeight.w600)),
                         ),
                       ),
                     ],
                   ],
                 ),
-              ),
-            const H2('Monthly activity', bottom: 4),
-            px(
-              Semantics(
-                liveRegion: true,
-                child: Text('${monthNames[bar]} 2026 · ${_months[bar]} hours watched', style: ts(13, color: c.sub)),
-              ),
-            ),
-            const SizedBox(height: 12),
-            px(
-              SizedBox(
-                height: 150,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (var i = 0; i < 12; i++) ...[
-                      if (i > 0) const SizedBox(width: 6),
-                      Expanded(
-                        child: Tap(
-                          press: false,
-                          selected: i == bar,
-                          label: '${monthNames[i]}, ${_months[i]} hours',
-                          onTap: () => setState(() => bar = i),
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: Align(
-                                  alignment: Alignment.bottomCenter,
-                                  child: FractionallySizedBox(
-                                    heightFactor: (.02 + (_months[i] / 44 - .02) * _seg(100 + i * 40, 700)).clamp(.02, 1),
-                                    child: AnimatedContainer(
-                                      duration: ms(context, 250),
-                                      decoration: BoxDecoration(
-                                        color: i == bar ? c.accentInk : c.line,
-                                        borderRadius: const BorderRadius.vertical(top: Radius.circular(6), bottom: Radius.circular(3)),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                _m[i],
-                                style: ts(11, w: FontWeight.w600, color: c.sub, height: 1),
-                              ),
-                              const SizedBox(height: 2),
-                            ],
-                          ),
-                        ),
-                      ),
+              )
+            else
+              px(const H1('Profile')),
+            const SizedBox(height: 20),
+            if (s.loading)
+              for (var r = 0; r < 2; r++)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(20, r * 10, 20, 0),
+                  child: const Row(
+                    children: [
+                      Expanded(child: Shimmer(width: null, height: 86, radius: 18)),
+                      SizedBox(width: 10),
+                      Expanded(child: Shimmer(width: null, height: 86, radius: 18)),
                     ],
-                  ],
-                ),
-              ),
-            ),
-            const H2('Year by year'),
-            for (final y in _years)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 40,
-                      child: Text(y.$1, style: ts(14, w: FontWeight.w600)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: Bar(value: y.$2 / 480 * _seg(100, 900), height: 10, duration: 0)),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: 58,
-                      child: Text(
-                        '${y.$2} h',
-                        textAlign: TextAlign.right,
-                        style: ts(14, color: c.sub, tab: true),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            const H2('Favourite genres', top: 14),
-            for (final (i, g) in _genres.indexed)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(g.$1, style: ts(14, w: FontWeight.w500)),
-                        ),
-                        Text(
-                          '${g.$2}%',
-                          style: ts(14, w: FontWeight.w500, color: c.sub, tab: true),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Bar(value: g.$2 / 34 * _seg(100 + i * 60, 900), duration: 0),
-                  ],
-                ),
-              ),
-            const H2('Most-watched actors', top: 14),
-            HRow(
-              children: [
-                for (final (i, a) in _actors.indexed)
-                  SizedBox(
-                    width: 92,
+                  ),
+                )
+            else if (s.status.isEmpty)
+              px(
+                Entrance(
+                  fx: Fx.pop,
+                  child: Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: cardDeco(c, 20),
                     child: Column(
                       children: [
-                        Avatar(people[a.$1]!, color: hsl(i * 70 + 200, 35, 32)),
-                        const SizedBox(height: 8),
+                        Text('No stats yet', style: ts(17, w: FontWeight.w600)),
+                        const SizedBox(height: 4),
                         Text(
-                          people[a.$1]!,
+                          'Track the films and series you watch and your stats build up here.',
                           textAlign: TextAlign.center,
-                          style: ts(13, w: FontWeight.w600, height: 1.25),
+                          style: ts(14, color: c.sub, height: 1.4),
                         ),
-                        const SizedBox(height: 2),
-                        Text('${a.$2} ${a.$2 == 1 ? 'title' : 'titles'}', style: ts(12, color: c.sub)),
+                        const SizedBox(height: 16),
+                        SsButton(label: 'Discover something', onTap: () => s.setTab(1)),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else ...[
+              for (var r = 0; r < 2; r++)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(20, r * 10, 20, 0),
+                  child: Row(
+                    children: [
+                      for (var k2 = 0; k2 < 2; k2++) ...[
+                        if (k2 > 0) const SizedBox(width: 10),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: cardDeco(c, 18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                FittedBox(
+                                  child: Text(tiles[r * 2 + k2].$1, style: ts(30, w: FontWeight.w700, ls: -.03, height: 1, tab: true)),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  tiles[r * 2 + k2].$2,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: ts(13, w: FontWeight.w500, color: c.sub),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              if (st.genres.isNotEmpty) ...[
+                const H2('Favourite genres', top: 24),
+                for (final (i, g) in st.genres.indexed)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: Text(g.$1, style: ts(14, w: FontWeight.w500))),
+                            Text('${g.$2}%', style: ts(14, w: FontWeight.w500, color: c.sub, tab: true)),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Bar(value: g.$2 / st.genres.first.$2 * _seg(100 + i * 60, 900), duration: 0),
                       ],
                     ),
                   ),
               ],
-            ),
-            const H2('Recently completed'),
-            HRow(
-              children: [
-                for (final id in ['interstellar', 'blade', 'nomadland', 'fleabag'])
-                  PosterCard(byId(id), width: 104, onTap: () => openTitle(context, id), caption: '${s.ratings[id] ?? '–'} of 5', star: c.accentInk),
+              if (st.actors.isNotEmpty) ...[
+                const H2('Most-watched actors', top: 14),
+                HRow(
+                  children: [
+                    for (final (i, a) in st.actors.indexed)
+                      SizedBox(
+                        width: 92,
+                        child: Column(
+                          children: [
+                            Avatar(a.$1, color: hsl(i * 70 + 200, 35, 32)),
+                            const SizedBox(height: 8),
+                            Text(a.$1, textAlign: TextAlign.center, style: ts(13, w: FontWeight.w600, height: 1.25)),
+                            const SizedBox(height: 2),
+                            Text('${a.$2} ${a.$2 == 1 ? 'title' : 'titles'}', style: ts(12, color: c.sub)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ],
-            ),
+              if (st.completed.isNotEmpty) ...[
+                const H2('Recently completed'),
+                HRow(
+                  children: [
+                    for (final t in st.completed)
+                      PosterCard(
+                        t,
+                        width: 104,
+                        onTap: () => openTitle(context, t.id),
+                        caption: s.ratings[t.id] == null ? 'Not rated' : '${s.ratings[t.id]} of 5',
+                        star: s.ratings[t.id] == null ? null : c.accentInk,
+                      ),
+                  ],
+                ),
+              ],
+            ],
             const AccountSection(),
             const H2('Settings'),
             px(
@@ -267,22 +253,6 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                       track: c.bg,
                       radius: 14,
                       onTap: (i) => s.setDark(i == 0),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Preview new-user shelf', style: ts(15, w: FontWeight.w600)),
-                              const SizedBox(height: 2),
-                              Text('Shows the empty Library state.', style: ts(13, color: c.sub)),
-                            ],
-                          ),
-                        ),
-                        SsSwitch(on: s.newUser, label: 'Preview new-user shelf', onTap: s.toggleNewUser),
-                      ],
                     ),
                   ],
                 ),
@@ -303,4 +273,70 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
   }
 }
 
+/// Numbers for the Profile screen, all worked out from the person's own shelf.
+class _Stats {
+  const _Stats({
+    required this.movies,
+    required this.seriesDone,
+    required this.episodes,
+    required this.minutes,
+    required this.genres,
+    required this.actors,
+    required this.completed,
+  });
+
+  final int movies, seriesDone, episodes, minutes;
+  final List<(String, int)> genres; // name, percent of watched titles
+  final List<(String, int)> actors; // name, number of watched titles
+  final List<Show> completed; // most recent first
+
+  factory _Stats.of(AppState s) {
+    final shelf = s.library;
+    final seen = [for (final t in shelf) if (s.status[t.id] == 'completed' || s.status[t.id] == 'watching') t];
+    final completed = [for (final t in shelf) if (s.status[t.id] == 'completed') t];
+
+    var minutes = 0, episodes = 0;
+    for (final t in shelf) {
+      if (t.isMovie) {
+        if (s.status[t.id] == 'completed') minutes += t.run;
+        continue;
+      }
+      for (var se = 1; se <= t.seasons.length; se++) {
+        for (var e = 1; e <= t.seasons[se - 1]; e++) {
+          if (!s.isWatched(t.id, se, e)) continue;
+          episodes++;
+          minutes += Tmdb.instance.minutesOf(t, se, e) ?? 0;
+        }
+      }
+    }
+
+    final g = <String, int>{};
+    for (final t in seen) {
+      if (t.genre.isNotEmpty) g[t.genre] = (g[t.genre] ?? 0) + 1;
+    }
+    final total = g.values.fold(0, (a, b) => a + b);
+    final genres = (g.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(5).map((e) => (e.key, (e.value * 100 / total).round())).toList();
+
+    final a = <String, int>{};
+    for (final t in seen) {
+      for (final n in t.castNames.take(5)) {
+        a[n] = (a[n] ?? 0) + 1;
+      }
+    }
+    final actors = (a.entries.toList()..sort((x, y) => y.value.compareTo(x.value))).take(6).map((e) => (e.key, e.value)).toList();
+
+    return _Stats(
+      movies: completed.where((t) => t.isMovie).length,
+      seriesDone: completed.where((t) => !t.isMovie).length,
+      episodes: episodes,
+      minutes: minutes,
+      genres: genres,
+      actors: actors,
+      completed: completed.take(10).toList(),
+    );
+  }
+}
+
 String _thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+
+String _duration(int minutes) => minutes < 60 ? '$minutes min' : '${_thousands((minutes / 60).round())} h';

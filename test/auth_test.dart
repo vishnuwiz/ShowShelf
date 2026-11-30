@@ -1,10 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:showshelf/account.dart';
 import 'package:showshelf/auth_service.dart';
-import 'package:showshelf/cloud_store.dart';
 import 'package:showshelf/main.dart';
 import 'package:showshelf/screens/account.dart';
 import 'package:showshelf/screens/login.dart';
@@ -12,77 +9,7 @@ import 'package:showshelf/shell.dart';
 import 'package:showshelf/theme.dart';
 import 'package:showshelf/ui/kit.dart';
 
-class FakeAuth implements AuthService {
-  FakeAuth([this._user]);
-
-  AppUser? _user;
-  final _changes = StreamController<AppUser?>.broadcast();
-  final calls = <String>[];
-  AuthFailure? failNext;
-
-  void _set(AppUser? u) {
-    _user = u;
-    _changes.add(u);
-  }
-
-  void _maybeFail() {
-    final f = failNext;
-    if (f != null) {
-      failNext = null;
-      throw f;
-    }
-  }
-
-  @override
-  AppUser? get current => _user;
-
-  @override
-  Stream<AppUser?> changes() => _changes.stream;
-
-  @override
-  Future<void> signIn(String email, String password) async {
-    calls.add('signIn $email');
-    _maybeFail();
-    _set(AppUser(uid: 'u1', email: email));
-  }
-
-  @override
-  Future<void> register(String email, String password) async {
-    calls.add('register $email');
-    _maybeFail();
-    _set(AppUser(uid: _user?.isGuest == true ? _user!.uid : 'u2', email: email));
-  }
-
-  @override
-  Future<void> sendReset(String email) async => calls.add('reset $email');
-
-  @override
-  Future<void> signInWithGoogle() async {
-    calls.add('google');
-    _maybeFail();
-    _set(AppUser(uid: _user?.isGuest == true ? _user!.uid : 'u3', email: 'maya@gmail.com'));
-  }
-
-  @override
-  Future<void> continueAsGuest() async {
-    calls.add('guest');
-    _set(const AppUser(uid: 'g1', isGuest: true));
-  }
-
-  @override
-  Future<void> signOut() async {
-    calls.add('signOut');
-    _set(null);
-  }
-}
-
-class NullCloud implements CloudStore {
-  @override
-  Future<Map<String, dynamic>?> load() async => null;
-
-  @override
-  Future<void> save(Map<String, dynamic> data) async {}
-}
+import 'fakes.dart';
 
 void phone(WidgetTester tester) {
   tester.view.physicalSize = const Size(390 * 3, 844 * 3);
@@ -95,7 +22,7 @@ Future<void> close(WidgetTester tester) => tester.pumpWidget(const SizedBox());
 
 Future<void> login(WidgetTester tester, FakeAuth auth) async {
   phone(tester);
-  await tester.pumpWidget(ShowShelfRoot(auth: auth, loadHome: false, storeFor: (_) => NullCloud()));
+  await tester.pumpWidget(ShowShelfRoot(auth: auth, storeFor: (_) => NullCloud(), profileFor: (_) => FakeProfiles.ready()));
   await tester.pumpAndSettle();
 }
 
@@ -217,7 +144,7 @@ void main() {
     await tester.pumpWidget(
       ShowShelfRoot(
         auth: auth,
-        loadHome: false,
+        profileFor: (_) => FakeProfiles.ready(),
         storeFor: (uid) {
           uids.add(uid);
           return NullCloud();
