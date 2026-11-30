@@ -45,16 +45,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final top = MediaQuery.paddingOf(context).top;
     final q = _q.text.trim().toLowerCase();
 
-    var items = s.newUser
-        ? <Show>[]
-        : titles
-              .where(
-                (t) =>
-                    s.status[t.id] != null &&
-                    (s.libTab == 'all' || s.status[t.id] == s.libTab) &&
-                    (q.isEmpty || t.title.toLowerCase().contains(q) || t.genre.toLowerCase().contains(q)),
-              )
-              .toList();
+    final emptyShelf = s.status.isEmpty;
+    var items = s.library
+        .where(
+          (t) => (s.libTab == 'all' || s.status[t.id] == s.libTab) && (q.isEmpty || t.title.toLowerCase().contains(q) || t.genre.toLowerCase().contains(q)),
+        )
+        .toList();
     if (s.libSort == 'title') items.sort((a, b) => a.title.compareTo(b.title));
     if (s.libSort == 'rating') {
       items.sort((a, b) {
@@ -63,11 +59,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
       });
     }
 
-    double progress(Show t) => t.isMovie ? (s.status[t.id] == 'completed' ? 1 : 0) : s.watchedCount(t) / t.totalEps;
+    double progress(Show t) => t.isMovie ? (s.status[t.id] == 'completed' ? 1 : 0) : (t.totalEps == 0 ? 0.0 : s.watchedCount(t) / t.totalEps);
     String progText(Show t) => t.isMovie ? (s.status[t.id] == 'completed' ? 'Done' : '–') : '${s.watchedCount(t)}/${t.totalEps}';
 
     final sort = _sortLabel[s.libSort]!;
-    final key = ValueKey('${s.libTab}|${s.libSort}|${s.libGrid}|$q|${s.newUser}');
+    final key = ValueKey('${s.libTab}|${s.libSort}|${s.libGrid}|$q');
 
     return ListView(
       padding: EdgeInsets.only(top: top + 20, bottom: 32),
@@ -107,11 +103,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
         PillRow(
           children: [for (final tb in _tabs) Pill(tb.$2, on: s.libTab == tb.$1, padH: 16, onTap: () => s.setLibTab(tb.$1))],
         ),
-        if (items.isEmpty)
+        if (s.loading)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final w = (box.maxWidth - 20) / 3;
+                return Wrap(spacing: 10, runSpacing: 14, children: [for (var i = 0; i < 6; i++) Shimmer(width: w, height: w * 1.5 + 34)]);
+              },
+            ),
+          )
+        else if (items.isEmpty)
           _Empty(
-            newUser: s.newUser,
+            newUser: emptyShelf,
             onAction: () {
-              if (s.newUser) {
+              if (emptyShelf) {
                 s.setTab(1);
               } else {
                 _q.clear();

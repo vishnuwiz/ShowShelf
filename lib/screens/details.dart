@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import '../data.dart';
 import '../shell.dart';
 import '../state.dart';
 import '../theme.dart';
+import '../tmdb.dart';
 import '../ui/art.dart';
 import '../ui/kit.dart';
 
@@ -61,7 +63,13 @@ class _DetailScaffoldState extends State<_DetailScaffold> {
                             final y = _scroll.hasClients && !still ? math.min(_scroll.offset, 300) * .4 : 0.0;
                             return Transform.translate(offset: Offset(0, y), child: child);
                           },
-                          child: ArtBox(Art.of(t)),
+                          child: ListenableBuilder(
+                            listenable: Tmdb.instance,
+                            builder: (_, _) {
+                              final bd = Tmdb.instance.backdropFor(t);
+                              return ArtBox(Art.of(t), child: bd == null ? null : RemoteArt(bd));
+                            },
+                          ),
                         ),
                       ),
                       Positioned.fill(
@@ -177,13 +185,13 @@ class MovieScreen extends StatelessWidget {
     final segIdx = seg.indexWhere((x) => x.$1 == s.status[t.id]);
     final mine = s.ratings[t.id] ?? 0;
     final crew = [
-      for (final (i, id) in t.cast.indexed) (people[id]!, const ['Lead', 'Supporting', 'Featured'][i], hsl(t.h + i * 70, 35, 32)),
-      (t.dir, 'Director', hsl(t.h + 200, 30, 30)),
+      for (final (i, n) in t.castNames.indexed) (n, i == 0 ? 'Lead' : (i < 3 ? 'Supporting' : 'Featured'), hsl(t.h + i * 70, 35, 32)),
+      if (t.dir.isNotEmpty) (t.dir, switch (t.kind) { Kind.movie => 'Director', Kind.series => 'Creator', Kind.anime => 'Studio' }, hsl(t.h + 200, 30, 30)),
     ];
 
     return _DetailScaffold(
       show: t,
-      meta: '${t.year} · ${t.run ~/ 60}h ${t.run % 60}m · ${t.genre}',
+      meta: [if (t.year > 0) '${t.year}', if (t.run > 0) '${t.run ~/ 60}h ${t.run % 60}m', if (t.genre.isNotEmpty) t.genre].join(' · '),
       backdrop: 330,
       overlap: 132,
       posterW: 116,
@@ -249,10 +257,8 @@ class MovieScreen extends StatelessWidget {
             ],
           ),
         ),
-        const H2('Synopsis', top: 22, bottom: 8),
-        px(Text(t.syn, style: ts(15, height: 1.55, color: c.sub))),
-        const H2('Cast and crew', top: 24),
-        HRow(
+        if (t.syn.isNotEmpty) ...[const H2('Synopsis', top: 22, bottom: 8), px(Text(t.syn, style: ts(15, height: 1.55, color: c.sub)))],
+        if (crew.isNotEmpty) ...[const H2('Cast and crew', top: 24), HRow(
           children: [
             for (final p in crew)
               SizedBox(
@@ -272,14 +278,8 @@ class MovieScreen extends StatelessWidget {
                 ),
               ),
           ],
-        ),
-        const H2('Similar'),
-        HRow(
-          children: [
-            for (final m in titles.where((x) => x.isMovie && x.id != t.id).take(5))
-              PosterCard(m, width: 112, onTap: () => openTitle(context, m.id), caption: '${m.r.toStringAsFixed(1)} · ${m.year}'),
-          ],
-        ),
+        )],
+        _Similar(t),
       ],
     );
   }
@@ -296,6 +296,12 @@ class _SeriesScreenState extends State<SeriesScreen> {
   late int season = AppScope.of(context).nextEp(widget.show)?.s ?? 1;
 
   @override
+  void initState() {
+    super.initState();
+    unawaited(Tmdb.instance.loadEpisodes(widget.show));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final c = Ss.of(context);
@@ -307,13 +313,13 @@ class _SeriesScreenState extends State<SeriesScreen> {
 
     return _DetailScaffold(
       show: t,
-      meta: '${t.year} · $n ${n == 1 ? 'season' : 'seasons'} · ${t.genre}',
+      meta: [if (t.year > 0) '${t.year}', '$n ${n == 1 ? 'season' : 'seasons'}', if (t.genre.isNotEmpty) t.genre].join(' · '),
       backdrop: 300,
       overlap: 118,
       posterW: 104,
       children: [
         const SizedBox(height: 18),
-        px(Text(t.syn, style: ts(15, height: 1.55, color: c.sub))),
+        if (t.syn.isNotEmpty) px(Text(t.syn, style: ts(15, height: 1.55, color: c.sub))),
         const SizedBox(height: 20),
         px(
           Container(
@@ -398,11 +404,15 @@ class _EpisodeRow extends StatelessWidget {
   final int season, ep;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Tmdb.instance, builder: (context, _) => _row(context));
+
+  Widget _row(BuildContext context) {
     final s = AppScope.of(context);
     final c = Ss.of(context);
     final w = s.isWatched(show.id, season, ep);
-    final title = epTitle(show, season, ep);
+    final info = Tmdb.instance.episode(show, season, ep);
+    final title = Tmdb.instance.titleOf(show, season, ep);
+    final overview = info?.overview ?? '';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
@@ -415,17 +425,23 @@ class _EpisodeRow extends StatelessWidget {
             radius: 10,
             width: 104,
             height: 58,
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(6, 0, 0, 5),
-                child: Text(
-                  'E$ep',
-                  style: ts(12, w: FontWeight.w700, color: Colors.white).copyWith(
-                    shadows: const [Shadow(color: Color(0x99000000), blurRadius: 4, offset: Offset(0, 1))],
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (info?.still != null) RemoteArt(info!.still!),
+                Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 0, 0, 5),
+                    child: Text(
+                      'E$ep',
+                      style: ts(12, w: FontWeight.w700, color: Colors.white).copyWith(
+                        shadows: const [Shadow(color: Color(0x99000000), blurRadius: 4, offset: Offset(0, 1))],
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
           const SizedBox(width: 12),
@@ -440,7 +456,11 @@ class _EpisodeRow extends StatelessWidget {
                   style: ts(15, w: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),
-                Text('S$season · E$ep · ${epMin(show, season, ep)} min', style: ts(13, color: c.sub)),
+                Text(['S$season · E$ep', if (Tmdb.instance.minutesOf(show, season, ep) case final m?) '$m min'].join(' · '), style: ts(13, color: c.sub)),
+                if (overview.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(overview, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(12, color: c.sub, height: 1.3)),
+                ],
               ],
             ),
           ),
@@ -463,6 +483,53 @@ class _EpisodeRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// "Similar" row on a movie: TMDB's recommendations, with a skeleton while they load.
+/// Hidden when TMDB has none or cannot be reached.
+class _Similar extends StatefulWidget {
+  const _Similar(this.show);
+  final Show show;
+
+  @override
+  State<_Similar> createState() => _SimilarState();
+}
+
+class _SimilarState extends State<_Similar> {
+  late final Future<List<Show>>? _future = Tmdb.instance.enabled ? Tmdb.instance.similar(widget.show) : null;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_future == null) return const SizedBox.shrink();
+    return FutureBuilder<List<Show>>(
+      future: _future,
+      builder: (context, snap) {
+        final loading = snap.connectionState != ConnectionState.done;
+        final list = (snap.data ?? const <Show>[]).where((m) => m.id != widget.show.id).take(10).toList();
+        if (!loading && list.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const H2('Similar'),
+            HRow(
+              children: [
+                if (loading)
+                  for (var i = 0; i < 4; i++) const Shimmer(width: 112, height: 168)
+                else
+                  for (final m in list)
+                    PosterCard(
+                      m,
+                      width: 112,
+                      onTap: () => openTitle(context, m.id),
+                      caption: [if (m.r > 0) m.r.toStringAsFixed(1), if (m.year > 0) '${m.year}'].join(' · '),
+                    ),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }

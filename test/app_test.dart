@@ -2,16 +2,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:showshelf/data.dart';
 import 'package:showshelf/main.dart';
+import 'package:showshelf/profile.dart';
 import 'package:showshelf/state.dart';
+import 'package:showshelf/tmdb.dart';
+import 'package:showshelf/ui/kit.dart';
 
-Future<AppState> boot(WidgetTester tester, {bool loadHome = false}) async {
+import 'fakes.dart';
+
+const tess = Profile(username: 'tester', displayName: 'Tess', avatar: 2);
+
+void phone(WidgetTester tester) {
   tester.view.physicalSize = const Size(390 * 3, 844 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  final s = AppState(loadHome: loadHome);
+}
+
+/// Starts the app with [saved] as the person's library (empty when null) and a fake TMDB.
+Future<AppState> boot(WidgetTester tester, {Map<String, dynamic>? saved, Tmdb? tmdb}) async {
+  phone(tester);
+  remoteShows.clear();
+  addTearDown(remoteShows.clear);
+  final before = Tmdb.instance;
+  Tmdb.instance = tmdb ?? fakeTmdb();
+  addTearDown(() => Tmdb.instance = before);
+  final s = AppState();
+  if (saved != null) s.applyCloud(saved);
   addTearDown(s.dispose);
-  await tester.pumpWidget(ShowShelfApp(state: s));
-  if (!loadHome) await tester.pumpAndSettle();
+  await tester.pumpWidget(ShowShelfApp(state: s, profile: tess));
+  await tester.pumpAndSettle();
   return s;
 }
 
@@ -24,56 +42,60 @@ Future<void> tapTab(WidgetTester tester, String name) async {
 }
 
 void main() {
-  testWidgets('home shows skeleton, then the continue card', (tester) async {
-    await boot(tester, loadHome: true);
+  testWidgets('a new account starts with empty states, never sample content', (tester) async {
+    await boot(tester);
+    expect(find.text('Welcome back, Tess'), findsOneWidget);
+    expect(find.text('Your shelf is empty'), findsOneWidget);
+    expect(find.text('Add series to your shelf to see their next episodes here.'), findsOneWidget);
+    expect(find.text('Recently watched'), findsNothing);
     expect(find.text('Mark as watched'), findsNothing);
-    await tester.pump(const Duration(milliseconds: 1200));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Mark as watched'), findsOneWidget);
-    expect(find.text('Season 2 · Episode 4'), findsOneWidget);
+
+    await tapTab(tester, 'Library');
+    expect(find.text('Your shelf is empty'), findsOneWidget);
+    expect(find.text('Discover something'), findsOneWidget);
+
+    await tapTab(tester, 'Calendar');
+    expect(find.text('${monthNames[today.month - 1]} ${today.year}'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Nothing releases on this day'), findsOneWidget);
+
+    await tapTab(tester, 'Profile');
+    expect(find.text('Tess'), findsOneWidget);
+    expect(find.text('@tester'), findsOneWidget);
+    expect(find.text('No stats yet'), findsOneWidget);
   });
 
-  testWidgets('mark as watched shows success, then advances the episode', (tester) async {
-    final s = await boot(tester);
+  testWidgets('home shows skeletons until the saved library arrives', (tester) async {
+    phone(tester);
+    final s = AppState(cloud: NeverCloud());
+    addTearDown(s.dispose);
+    await tester.pumpWidget(ShowShelfApp(state: s, profile: tess));
+    await tester.pump();
+    expect(find.byType(Shimmer), findsWidgets);
+    expect(find.text('Your shelf is empty'), findsNothing);
+    expect(find.text('Mark as watched'), findsNothing);
+  });
+
+  testWidgets('continue watching shows the next episode from TMDB, and marking it advances', (tester) async {
+    final s = await boot(tester, saved: savedLibrary());
+    expect(find.text('Beta Series'), findsWidgets);
+    expect(find.text('Season 2 · Episode 2 · 52 min'), findsOneWidget);
+    expect(find.text('Finale'), findsOneWidget);
     await tester.tap(find.text('Mark as watched'));
     await tester.pump();
     expect(find.text('Watched'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1300));
+    await tester.pump();
+    expect(s.isWatched('t200', 2, 2), isTrue);
+    expect(find.text('Season 2 complete'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 2400));
     await tester.pumpAndSettle();
-    expect(find.text('Season 2 · Episode 5'), findsOneWidget);
-    expect(find.text('The Long Haul'), findsOneWidget);
-    expect(s.isWatched('harbor', 2, 4), isTrue);
+    expect(find.text('Nothing in progress'), findsOneWidget); // every episode is watched now
   });
 
-  testWidgets('discover filter hides other kinds', (tester) async {
-    await boot(tester);
-    await tapTab(tester, 'Discover');
-    expect(find.text('Popular TV series'), findsOneWidget);
-    await tester.tap(find.text('Movies'));
-    await tester.pumpAndSettle();
-    expect(find.text('Popular TV series'), findsNothing);
-    expect(find.text('Popular movies'), findsOneWidget);
-  });
-
-  testWidgets('library filters by status and shows the empty state', (tester) async {
-    await boot(tester);
-    await tapTab(tester, 'Library');
-    await tester.ensureVisible(find.text('Dropped').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dropped').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Tidewater'), findsWidgets); // poster art + caption
-    expect(find.text('Harbor Lights'), findsNothing);
-    await tester.enterText(find.byType(TextField), 'zzz');
-    await tester.pumpAndSettle();
-    expect(find.text('Nothing here yet'), findsOneWidget);
-    await tester.tap(find.text('Clear filters'));
-    await tester.pumpAndSettle();
-    expect(find.text('Harbor Lights'), findsOneWidget);
-  });
-
-  testWidgets('library tile on home opens the filtered library', (tester) async {
-    final s = await boot(tester);
+  testWidgets('up next and the library counters come from the saved library', (tester) async {
+    final s = await boot(tester, saved: savedLibrary());
+    expect(find.text('Season 2 · Episode 2'), findsOneWidget); // the next episode TMDB announced
     await tester.scrollUntilVisible(find.text('Watchlist'), 200, scrollable: mainScroll());
     await tester.drag(mainScroll(), const Offset(0, -150));
     await tester.pumpAndSettle();
@@ -81,70 +103,123 @@ void main() {
     await tester.pumpAndSettle();
     expect(s.tab, 2);
     expect(s.libTab, 'plan');
-    expect(find.text('Neon Meridian'), findsNothing);
+    expect(find.text('Alpha Movie'), findsWidgets);
+    expect(find.text('Beta Series'), findsNothing);
   });
 
-  testWidgets('calendar moves between months and lists releases', (tester) async {
+  testWidgets('discover loads TMDB lists and filters by kind', (tester) async {
     await boot(tester);
-    await tapTab(tester, 'Calendar');
-    expect(find.text('November 2026'), findsOneWidget);
-    expect(find.text('Static Bloom'), findsOneWidget); // 23 Nov preselected
-    await tester.tap(find.text('22'));
+    await tapTab(tester, 'Discover');
+    expect(find.text('Trending this week'), findsOneWidget);
+    expect(find.text('Popular movies'), findsOneWidget);
+    expect(find.text('Popular TV series'), findsOneWidget);
+    expect(find.text('Alpha Movie'), findsWidgets);
+    await tester.tap(find.text('Movies'));
     await tester.pumpAndSettle();
-    expect(find.text('The Ninth Floor'), findsOneWidget);
+    expect(find.text('Popular TV series'), findsNothing);
+    expect(find.text('Popular movies'), findsOneWidget);
+    await tester.ensureVisible(find.text('Anime')); // the chip row scrolls sideways
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Anime'));
+    await tester.pumpAndSettle();
+    expect(find.text('Popular anime'), findsOneWidget);
+    expect(find.text('Epsilon Anime'), findsWidgets);
+  });
+
+  testWidgets('without a TMDB key discover says the catalogue is not connected', (tester) async {
+    await boot(tester, tmdb: Tmdb(key: ''));
+    await tapTab(tester, 'Discover');
+    expect(find.text('The catalogue is not connected'), findsOneWidget);
+    expect(find.text('Popular movies'), findsNothing);
+  });
+
+  testWidgets('library filters by status and shows the empty filter state', (tester) async {
+    await boot(tester, saved: savedLibrary());
+    await tapTab(tester, 'Library');
+    expect(find.text('Beta Series'), findsWidgets);
+    expect(find.text('Alpha Movie'), findsWidgets);
+    await tester.ensureVisible(find.text('Plan to watch').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Plan to watch').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Alpha Movie'), findsWidgets);
+    expect(find.text('Beta Series'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing here yet'), findsOneWidget);
+    await tester.tap(find.text('Clear filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Beta Series'), findsWidgets);
+  });
+
+  testWidgets('calendar lists the next episode TMDB announced for the shelf', (tester) async {
+    await boot(tester, saved: savedLibrary(), tmdb: fakeTmdb(nextAir: today));
+    await tapTab(tester, 'Calendar');
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Beta Series'), findsOneWidget);
+    expect(find.text('Season 2 · Episode 2'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Next month'));
     await tester.pumpAndSettle();
-    expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('Nothing releases on this day'), findsOneWidget);
   });
 
   testWidgets('finishing a season shows the completion pill', (tester) async {
-    final s = await boot(tester);
-    await tester.tap(find.text('Harbor Lights').first);
+    final s = await boot(tester, saved: savedLibrary());
+    await tester.tap(find.text('Beta Series').first);
     await tester.pumpAndSettle();
-    expect(find.text('Return Tide'), findsOneWidget); // opens on season 2
+    expect(find.text('Return'), findsOneWidget); // opens on season 2, with TMDB's episode names
     await tester.scrollUntilVisible(find.text('Mark season watched'), 200, scrollable: mainScroll());
     await tester.tap(find.text('Mark season watched'));
     await tester.pump();
     expect(find.text('Season 2 complete'), findsOneWidget);
-    expect(s.watchedCount(byId('harbor')), 14);
+    expect(s.watchedCount(byId('t200')), 5);
     await tester.pump(const Duration(milliseconds: 2400));
     await tester.pumpAndSettle();
     expect(find.text('Season 2 complete'), findsNothing);
   });
 
-  testWidgets('watchlist button and rating on a movie', (tester) async {
-    final s = await boot(tester);
+  testWidgets('watchlist button, rating and TMDB recommendations on a movie', (tester) async {
+    final s = await boot(tester, saved: savedLibrary());
     await tapTab(tester, 'Discover');
-    await tester.tap(find.text('The Last Lighthouse').at(1)); // Popular movies row
+    await tester.tap(find.text('Alpha Movie').first);
     await tester.pumpAndSettle();
     expect(find.text('In your watchlist'), findsWidgets);
     await tester.tap(find.text('In your watchlist').first);
     await tester.pump();
-    expect(s.status['lighthouse'], isNull);
+    expect(s.status['m100'], isNull);
     expect(find.text('Removed from watchlist'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     await tester.tap(find.bySemanticsLabel('3 stars'));
     await tester.pumpAndSettle();
-    expect(s.ratings['lighthouse'], 3);
+    expect(s.ratings['m100'], 3);
+    await tester.scrollUntilVisible(find.text('Similar'), 200, scrollable: mainScroll());
+    expect(find.text('Gamma Movie'), findsWidgets);
   });
 
-  testWidgets('search finds titles and people, and shows no results', (tester) async {
+  testWidgets('search uses TMDB for titles, people and trending, and shows no results', (tester) async {
     await boot(tester);
     await tester.tap(find.bySemanticsLabel('Search'));
     await tester.pumpAndSettle();
     expect(find.text('Recent searches'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'mira');
+    expect(find.text('Titles you search for show up here.'), findsOneWidget);
+    expect(find.text('Trending searches'), findsOneWidget);
+    expect(find.text('Beta Series'), findsOneWidget); // a real trending title, not a fixed list
+    await tester.enterText(find.byType(TextField), 'alpha');
     await tester.pumpAndSettle();
-    expect(find.text('Mira Adeyemi'), findsOneWidget);
+    expect(find.text('Alpha Person'), findsOneWidget);
+    expect(find.text('Alpha Movie'), findsWidgets);
     await tester.enterText(find.byType(TextField), 'qwerty');
     await tester.pumpAndSettle();
     expect(find.text('No matches'), findsOneWidget);
   });
 
-  testWidgets('profile switches to the light theme', (tester) async {
-    final s = await boot(tester);
+  testWidgets('profile stats are worked out from the shelf, and the theme switches', (tester) async {
+    final s = await boot(tester, saved: savedLibrary());
     await tapTab(tester, 'Profile');
+    expect(find.text('Episodes watched'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget); // four episodes of Beta Series
+    expect(find.text('Drama'), findsOneWidget);
+    expect(find.text('Ana Actor'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Light'), 300, scrollable: mainScroll());
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data.dart';
 import '../shell.dart';
 import '../theme.dart';
+import '../tmdb.dart';
 import '../ui/art.dart';
 import '../ui/kit.dart';
 
@@ -17,28 +18,36 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   static const _chips = [('all', 'All'), ('movies', 'Movies'), ('series', 'Series'), ('anime', 'Anime')];
   static const _genres = [('Drama', 205, 2), ('Sci-Fi', 255, 1), ('Thriller', 345, 1), ('Mystery', 268, 0), ('Fantasy', 25, 3), ('Crime', 170, 2)];
+  static const _anime = {'with_genres': '16', 'with_original_language': 'ja'};
 
-  bool _ok(Show t) => switch (filter) {
-    'movies' => t.kind == Kind.movie,
-    'series' => t.kind == Kind.series,
-    'anime' => t.kind == Kind.anime,
-    _ => true,
+  /// The sections for the current filter: heading, TMDB list and how it is drawn.
+  List<_Section> get _sections => switch (filter) {
+    'movies' => const [
+      _Section('Trending this week', '/trending/movie/week', movie: true, style: _Style.big),
+      _Section('Popular movies', '/movie/popular', movie: true),
+      _Section('Top rated', '/movie/top_rated', movie: true, style: _Style.ranked),
+    ],
+    'series' => const [
+      _Section('Trending this week', '/trending/tv/week', movie: false, style: _Style.big),
+      _Section('Popular TV series', '/tv/popular', movie: false),
+      _Section('Top rated', '/tv/top_rated', movie: false, style: _Style.ranked),
+    ],
+    'anime' => const [
+      _Section('Popular anime', '/discover/tv', params: {..._anime, 'sort_by': 'popularity.desc'}, movie: false, style: _Style.big),
+      _Section('Top rated', '/discover/tv', params: {..._anime, 'sort_by': 'vote_average.desc', 'vote_count.gte': '200'}, movie: false, style: _Style.ranked),
+    ],
+    _ => const [
+      _Section('Trending this week', '/trending/all/week', style: _Style.big),
+      _Section('Popular movies', '/movie/popular', movie: true),
+      _Section('Popular TV series', '/tv/popular', movie: false),
+      _Section('Top rated', '/movie/top_rated', movie: true, style: _Style.ranked),
+    ],
   };
 
   @override
   Widget build(BuildContext context) {
     final c = Ss.of(context);
     final top = MediaQuery.paddingOf(context).top;
-    final shown = titles.where(_ok).toList();
-    final byRating = [...shown]..sort((a, b) => b.r.compareTo(a.r));
-    final movies = shown.where((t) => t.isMovie).toList();
-    final series = shown.where((t) => !t.isMovie).toList();
-
-    Widget row(List<Show> list) => HRow(
-      children: [
-        for (final t in list) PosterCard(t, width: 112, onTap: () => openTitle(context, t.id), caption: '${t.r.toStringAsFixed(1)} · ${t.year}', star: c.sub),
-      ],
-    );
 
     return ListView(
       padding: EdgeInsets.only(top: top + 20, bottom: 32),
@@ -74,53 +83,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         PillRow(
           children: [for (final ch in _chips) Pill(ch.$2, on: filter == ch.$1, onTap: () => setState(() => filter = ch.$1))],
         ),
-        // Re-key on filter so the sections replay their entrance.
-        Entrance(
-          key: ValueKey(filter),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (byRating.isNotEmpty) ...[
-                const H2('Trending this week'),
-                HRow(
-                  children: [
-                    for (final t in byRating.take(6))
-                      PosterCard(
-                        t,
-                        width: 152,
-                        radius: 14,
-                        pop: true,
-                        onTap: () => openTitle(context, t.id),
-                        caption: '${t.r.toStringAsFixed(1)} · ${t.year}',
-                        star: c.sub,
-                      ),
-                  ],
-                ),
-              ],
-              if (movies.isNotEmpty) ...[const H2('Popular movies'), row(movies)],
-              if (series.isNotEmpty) ...[const H2('Popular TV series'), row(series)],
-              const H2('Top rated'),
-              for (final (i, t) in byRating.take(4).indexed)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                  child: TitleRow(
-                    t,
-                    line2: '${t.kindLabel} · ${t.genre} · ${t.year}',
-                    onTap: () => openTitle(context, t.id),
-                    leading: SizedBox(
-                      width: 22,
-                      child: Text(
-                        '${i + 1}',
-                        textAlign: TextAlign.center,
-                        style: ts(15, w: FontWeight.w700, color: c.sub),
-                      ),
-                    ),
-                    trailing: Rating(t.r.toStringAsFixed(1)),
-                  ),
-                ),
-            ],
+        if (!Tmdb.instance.enabled)
+          const _CatalogueUnavailable()
+        else
+          // Re-key on filter so the sections replay their entrance.
+          Entrance(
+            key: ValueKey(filter),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (final sec in _sections) _SectionView(sec, key: ValueKey('${sec.path}${sec.params}'))],
+            ),
           ),
-        ),
         const H2('Browse by genre', top: 16),
         px(
           GridView.count(
@@ -161,3 +134,156 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 }
+
+enum _Style { big, row, ranked }
+
+class _Section {
+  const _Section(this.title, this.path, {this.params = const {}, this.movie, this.style = _Style.row});
+  final String title, path;
+  final Map<String, String> params;
+  final bool? movie;
+  final _Style style;
+}
+
+/// One Discover section: a skeleton while TMDB answers, the titles once it has,
+/// a retry if it failed, and nothing at all when the list is empty.
+class _SectionView extends StatefulWidget {
+  const _SectionView(this.sec, {super.key});
+  final _Section sec;
+
+  @override
+  State<_SectionView> createState() => _SectionViewState();
+}
+
+class _SectionViewState extends State<_SectionView> {
+  late Future<List<Show>> _future = _load();
+
+  Future<List<Show>> _load() => Tmdb.instance.list(widget.sec.path, params: widget.sec.params, movie: widget.sec.movie);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    final sec = widget.sec;
+    return FutureBuilder<List<Show>>(
+      future: _future,
+      builder: (context, snap) {
+        final list = snap.data;
+        if (snap.connectionState != ConnectionState.done) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              H2(sec.title),
+              if (sec.style == _Style.ranked)
+                for (var i = 0; i < 4; i++) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 10), child: Shimmer(width: null, height: 76, radius: 18))
+              else
+                HRow(
+                  children: [
+                    for (var i = 0; i < 4; i++) Shimmer(width: sec.style == _Style.big ? 152 : 112, height: sec.style == _Style.big ? 228 : 168, radius: 14),
+                  ],
+                ),
+            ],
+          );
+        }
+        if (snap.hasError) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              H2(sec.title),
+              px(
+                Tap(
+                  label: 'Could not load ${sec.title}. Try again',
+                  onTap: () => setState(() => _future = _load()),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: cardDeco(c, 18),
+                    child: Row(
+                      children: [
+                        Ic(I.alert, size: 20, color: c.sub),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text('Could not load this list.', style: ts(14, color: c.sub))),
+                        Text('Try again', style: ts(14, w: FontWeight.w600, color: c.accentInk)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+        if (list == null || list.isEmpty) return const SizedBox.shrink();
+        String caption(Show t) => [if (t.r > 0) t.r.toStringAsFixed(1), if (t.year > 0) '${t.year}'].join(' · ');
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            H2(sec.title),
+            if (sec.style == _Style.ranked)
+              for (final (i, t) in list.take(5).indexed)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: TitleRow(
+                    t,
+                    line2: [t.kindLabel, if (t.genre.isNotEmpty) t.genre, if (t.year > 0) '${t.year}'].join(' · '),
+                    onTap: () => openTitle(context, t.id),
+                    leading: SizedBox(
+                      width: 22,
+                      child: Text(
+                        '${i + 1}',
+                        textAlign: TextAlign.center,
+                        style: ts(15, w: FontWeight.w700, color: c.sub),
+                      ),
+                    ),
+                    trailing: Rating(t.r.toStringAsFixed(1)),
+                  ),
+                )
+            else
+              HRow(
+                children: [
+                  for (final t in list.take(12))
+                    PosterCard(
+                      t,
+                      width: sec.style == _Style.big ? 152 : 112,
+                      radius: sec.style == _Style.big ? 14 : 12,
+                      pop: sec.style == _Style.big,
+                      onTap: () => openTitle(context, t.id),
+                      caption: caption(t),
+                      star: c.sub,
+                    ),
+                ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Shown instead of the catalogue when the app was built without a TMDB key.
+class _CatalogueUnavailable extends StatelessWidget {
+  const _CatalogueUnavailable();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: cardDeco(c, 20),
+        child: Column(
+          children: [
+            Ic(I.compass, size: 32, color: c.sub),
+            const SizedBox(height: 10),
+            Text('The catalogue is not connected', textAlign: TextAlign.center, style: ts(17, w: FontWeight.w600)),
+            const SizedBox(height: 4),
+            Text(
+              'This build has no TMDB key, so there are no titles to show. Run with --dart-define-from-file=tmdb.json.',
+              textAlign: TextAlign.center,
+              style: ts(14, color: c.sub, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

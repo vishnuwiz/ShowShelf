@@ -5,18 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import 'cloud_store.dart';
 import 'data.dart';
 
-/// Whole-app state. One ChangeNotifier is enough for a demo of this size.
+/// Whole-app state: the signed-in person's library and the UI around it.
+/// Starts empty; [restore] fills it from their Firestore document.
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
-  AppState({bool loadHome = true, this.cloud}) {
-    if (loadHome) {
-      _later(const Duration(milliseconds: 1100), () => homeLoading = false);
-    } else {
-      homeLoading = false;
-    }
-  }
+  AppState({this.cloud}) : loading = cloud != null;
 
   /// Online copy of the library. Null means the app runs on this device only.
   final CloudStore? cloud;
+
+  /// True until the saved library has been read.
+  bool loading;
 
   bool dark = true;
   int tab = 0; // 0 home, 1 discover, 2 library, 3 calendar, 4 profile
@@ -26,18 +24,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   String libTab = 'all';
   bool libGrid = true;
   String libSort = 'recent';
-  bool newUser = false;
 
-  final Set<String> watched = seedWatched();
-  final Map<String, String> status = Map.of(seedStatus);
-  final Map<String, int> ratings = {'neon': 4, 'quiet': 5, 'fieldwork': 4, 'harbor': 4, 'ninth': 4, 'kiln': 5};
-  final Set<String> reminders = {'2026-11-22ninth'};
-  List<String> recents = ['Kiln', 'Quiet Orbit', 'Fieldwork'];
+  final Set<String> watched = {};
+  final Map<String, String> status = {};
+  final Map<String, int> ratings = {};
+  final Set<String> reminders = {};
+  List<String> recents = [];
+
+  /// When each title was last changed (ms since epoch), for "recent" ordering.
+  final Map<String, int> touched = {};
 
   // Home "continue watching"
-  bool homeLoading = true;
   bool marking = false;
-  double pos = .55; // playback position of the current episode, 0..1
 
   // Overlays
   String toast = '';
@@ -88,11 +86,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       if (saved == null) {
         _dirty = true;
       } else {
-        _set(() => applyCloud(saved));
+        applyCloud(saved);
       }
     } catch (e) {
       debugPrint('ShowShelf: could not load saved library: $e');
     }
+    if (_disposed) return;
+    _set(() => loading = false);
     _ready = true;
     if (_dirty) _changed();
   }
@@ -144,6 +144,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       },
       'reminders': (reminders.toList()..sort()),
       'recents': List<String>.of(recents),
+      'touched': Map<String, int>.of(touched),
+      // Searched titles in the library, so they can be shown again after a restart.
+      'shows': {
+        for (final t in remoteShows.values)
+          if (t.detailed && (status.containsKey(t.id) || ratings.containsKey(t.id) || watched.any((k) => k.startsWith('${t.id}-')))) t.id: t.toJson(),
+      },
     };
   }
 
@@ -152,15 +158,27 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     Map<String, dynamic> map(Object? o) => o is Map ? Map<String, dynamic>.from(o) : <String, dynamic>{};
     List<String> list(Object? o, List<String> fallback) => o is List ? List<String>.from(o) : fallback;
 
+    // Only titles whose TMDB data was saved can be shown. Anything else (ids from the old
+    // built-in catalogue) is skipped so it does not inflate counts or linger unseen.
+    for (final e in map(d['shows']).entries) {
+      try {
+        remoteShows[e.key] = Show.fromJson(Map<String, dynamic>.from(e.value as Map));
+      } catch (err) {
+        debugPrint('ShowShelf: skipped saved title ${e.key}: $err');
+      }
+    }
+    final known = remoteShows.keys.toSet();
+
     dark = d['dark'] as bool? ?? dark;
     status
       ..clear()
-      ..addAll(map(d['status']).map((k, v) => MapEntry(k, v as String)));
+      ..addAll({for (final e in map(d['status']).entries) if (known.contains(e.key)) e.key: e.value as String});
     ratings
       ..clear()
-      ..addAll(map(d['ratings']).map((k, v) => MapEntry(k, (v as num).toInt())));
+      ..addAll({for (final e in map(d['ratings']).entries) if (known.contains(e.key)) e.key: (e.value as num).toInt()});
     watched.clear();
     for (final e in map(d['watched']).entries) {
+      if (!known.contains(e.key)) continue;
       for (final r in list(e.value, const [])) {
         watched.add('${e.key}-$r');
       }
@@ -169,9 +187,28 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       ..clear()
       ..addAll(list(d['reminders'], const []));
     recents = list(d['recents'], recents);
+    touched
+      ..clear()
+      ..addAll({for (final e in map(d['touched']).entries) if (known.contains(e.key) && e.value is num) e.key: (e.value as num).toInt()});
   }
 
   // ---- derived ----
+
+  /// Titles on the shelf, most recently changed first.
+  List<Show> get library {
+    final list = [for (final id in status.keys) ?remoteShows[id]];
+    list.sort((a, b) => (touched[b.id] ?? 0).compareTo(touched[a.id] ?? 0));
+    return list;
+  }
+
+  /// The series to continue: the most recently changed one being watched that has an episode left.
+  Show? get current {
+    for (final t in library) {
+      if (!t.isMovie && status[t.id] == 'watching' && nextEp(t) != null) return t;
+    }
+    return null;
+  }
+
   bool isWatched(String id, int s, int e) => watched.contains(epKey(id, s, e));
 
   int watchedCount(Show t) {
@@ -213,7 +250,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void setLibTab(String v) => _set(() => libTab = v);
   void toggleLibView() => _set(() => libGrid = !libGrid);
   void cycleSort() => _set(() => libSort = const {'recent': 'title', 'title': 'rating', 'rating': 'recent'}[libSort]!);
-  void toggleNewUser() => _set(() => newUser = !newUser);
+
+  void _touch(String id) => touched[id] = DateTime.now().millisecondsSinceEpoch;
 
   void showToast(String msg) {
     _toastTimer?.cancel();
@@ -231,18 +269,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _celebrateTimer = Timer(const Duration(milliseconds: 2300), () => _set(() => celebrate = ''));
   }
 
-  /// Home card: show the success state, then advance to the next episode.
-  void markHome() {
-    final t = byId('harbor');
-    final nx = nextEp(t);
+  /// Home card: show the success state, then advance to the next episode of [id].
+  void markNext(String id) {
+    final nx = nextEp(byId(id));
     if (nx == null || marking) return;
     _set(() => marking = true);
     _later(const Duration(milliseconds: 1200), () {
-      watched.add(epKey('harbor', nx.s, nx.e));
+      watched.add(epKey(id, nx.s, nx.e));
+      _touch(id);
       _changed();
       marking = false;
-      pos = 0;
-      _checkSeasonDone('harbor', nx.s);
+      _checkSeasonDone(id, nx.s);
     });
   }
 
@@ -253,7 +290,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         watched.add(k);
         _checkSeasonDone(id, s);
       }
-      if (id == 'harbor') pos = 0;
+      _touch(id);
     });
     _changed();
   }
@@ -264,7 +301,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         watched.add(epKey(id, s, e));
       }
       status.putIfAbsent(id, () => 'watching');
-      if (id == 'harbor') pos = 0;
+      _touch(id);
       _checkSeasonDone(id, s);
     });
     _changed();
@@ -277,19 +314,26 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       } else {
         status[id] = v;
       }
+      _touch(id);
     });
     _changed();
   }
 
   void toggleWatchlist(String id) {
     final adding = status[id] != 'plan';
-    _set(() => adding ? status[id] = 'plan' : status.remove(id));
+    _set(() {
+      adding ? status[id] = 'plan' : status.remove(id);
+      _touch(id);
+    });
     _changed();
     showToast(adding ? 'Added to watchlist' : 'Removed from watchlist');
   }
 
   void setRating(String id, int n) {
-    _set(() => ratings[id] == n ? ratings.remove(id) : ratings[id] = n);
+    _set(() {
+      ratings[id] == n ? ratings.remove(id) : ratings[id] = n;
+      _touch(id);
+    });
     _changed();
   }
 
@@ -298,6 +342,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _set(() => on ? reminders.add(key) : reminders.remove(key));
     _changed();
     showToast(on ? 'Reminder on' : 'Reminder off');
+  }
+
+  void addRecent(String r) {
+    final v = r.trim();
+    if (v.isEmpty) return;
+    _set(() => recents = [v, ...recents.where((x) => x.toLowerCase() != v.toLowerCase())].take(8).toList());
+    _changed();
   }
 
   void removeRecent(String r) {

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data.dart';
 import '../theme.dart';
+import '../tmdb.dart';
 
 /// Generated poster artwork: a vertical gradient, a light source ("glow")
 /// and a silhouette ("ridge"). Four variants: 0 sunset ridge, 1 skyline,
@@ -194,7 +195,9 @@ class Poster extends StatelessWidget {
   final Widget? footer; // e.g. library progress strip
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Tmdb.instance, builder: (context, _) => _build(Tmdb.instance.posterFor(show)));
+
+  Widget _build(String? url) {
     final art = Art.of(show);
     final h = width * 1.5;
     return ArtBox(
@@ -204,7 +207,8 @@ class Poster extends StatelessWidget {
       height: h,
       child: Stack(
         children: [
-          if (title)
+          if (url != null) Positioned.fill(child: RemoteArt(url)),
+          if (title && url == null)
             Positioned(
               left: width * .08,
               right: width * .08,
@@ -235,5 +239,25 @@ class PosterThumb extends StatelessWidget {
   final double width;
 
   @override
-  Widget build(BuildContext context) => ArtBox(Art.of(show), radius: 8, width: width, height: width * 1.5);
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Tmdb.instance,
+    builder: (context, _) {
+      final url = Tmdb.instance.posterFor(show);
+      return ArtBox(Art.of(show), radius: 8, width: width, height: width * 1.5, child: url == null ? null : RemoteArt(url));
+    },
+  );
+}
+
+/// A network image (poster, backdrop or episode still). If it cannot load, the painted art underneath shows.
+class RemoteArt extends StatelessWidget {
+  const RemoteArt(this.url, {super.key});
+  final String url;
+
+  @override
+  Widget build(BuildContext context) => Image.network(
+    url,
+    fit: BoxFit.cover,
+    excludeFromSemantics: true,
+    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+  );
 }

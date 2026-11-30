@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +13,7 @@ import 'screens/profile.dart';
 import 'screens/search.dart';
 import 'state.dart';
 import 'theme.dart';
+import 'tmdb.dart';
 import 'ui/kit.dart';
 
 /// Screen transition: fade plus a short rise (340ms).
@@ -32,8 +35,22 @@ Route<void> _route(Widget page) => PageRouteBuilder(
   },
 );
 
-void openTitle(BuildContext context, String id) {
-  final t = byId(id);
+Future<void> openTitle(BuildContext context, String id) async {
+  var t = byId(id);
+  if (t.isRemote && !t.detailed) {
+    // Searched titles load their runtime, cast and seasons the first time they open.
+    final state = AppScope.of(context);
+    try {
+      t = await Tmdb.instance.details(t);
+    } catch (e) {
+      debugPrint('ShowShelf: could not load ${t.title}: $e');
+    }
+    if (!t.isMovie && t.seasons.isEmpty) {
+      state.showToast('Could not load ${t.title}. Check your connection.');
+      return;
+    }
+    if (!context.mounted) return;
+  }
   Navigator.of(context).push(_route(t.isMovie ? MovieScreen(show: t) : SeriesScreen(show: t)));
 }
 
@@ -68,6 +85,9 @@ class _ShellState extends State<Shell> {
       _epoch = s.tabEpoch;
       _nav = GlobalKey<NavigatorState>();
     }
+    // Keep next-episode and release dates in step with the shelf (a no-op when it has not changed).
+    final shelf = [for (final t in s.library) if (s.status[t.id] != 'dropped') t];
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(Tmdb.instance.syncUpcoming(shelf)));
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: c.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: PopScope(
