@@ -250,7 +250,7 @@ class PosterThumb extends StatelessWidget {
 
 /// A network image (poster, backdrop or episode still). If it cannot load, the painted art underneath shows.
 class RemoteArt extends StatelessWidget {
-  const RemoteArt(this.url);
+  const RemoteArt(this.url, {super.key});
   final String url;
 
   @override
