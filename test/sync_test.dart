@@ -59,6 +59,24 @@ void main() {
     s.dispose();
   });
 
+  test('restore ignores ids from the old fictional catalogue', () async {
+    final cloud = FakeCloud({
+      'v': 1,
+      'status': {'harbor': 'watching', 'blade': 'plan'},
+      'ratings': {'neon': 4, 'blade': 3},
+      'watched': {
+        'harbor': ['1-1', '1-2'],
+        'severance': ['1-1'],
+      },
+    });
+    final s = AppState(loadHome: false, cloud: cloud);
+    await s.restore();
+    expect(s.status, {'blade': 'plan'});
+    expect(s.ratings, {'blade': 3});
+    expect(s.watched, {'severance-1-1'});
+    s.dispose();
+  });
+
   testWidgets('a burst of changes is saved once, after a short pause', (tester) async {
     final cloud = FakeCloud();
     final s = AppState(loadHome: false, cloud: cloud);

@@ -152,15 +152,20 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     Map<String, dynamic> map(Object? o) => o is Map ? Map<String, dynamic>.from(o) : <String, dynamic>{};
     List<String> list(Object? o, List<String> fallback) => o is List ? List<String>.from(o) : fallback;
 
+    // A library saved before the real catalogue was added may hold ids of titles that no longer
+    // exist (the old fictional ones). Skip those so they do not inflate counts or linger unseen.
+    final known = {for (final t in titles) t.id};
+
     dark = d['dark'] as bool? ?? dark;
     status
       ..clear()
-      ..addAll(map(d['status']).map((k, v) => MapEntry(k, v as String)));
+      ..addAll({for (final e in map(d['status']).entries) if (known.contains(e.key)) e.key: e.value as String});
     ratings
       ..clear()
-      ..addAll(map(d['ratings']).map((k, v) => MapEntry(k, (v as num).toInt())));
+      ..addAll({for (final e in map(d['ratings']).entries) if (known.contains(e.key)) e.key: (e.value as num).toInt()});
     watched.clear();
     for (final e in map(d['watched']).entries) {
+      if (!known.contains(e.key)) continue;
       for (final r in list(e.value, const [])) {
         watched.add('${e.key}-$r');
       }
