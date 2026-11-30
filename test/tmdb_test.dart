@@ -130,4 +130,78 @@ void main() {
     await t.loadAll([byId('parasite')]);
     expect(paths.any((p) => p.contains('/season/')), isFalse);
   });
+
+  test('search returns real movies, series and people, and remembers them', () async {
+    final t = Tmdb(
+      key: 'abc123',
+      client: MockClient((req) async {
+        expect(req.url.path, endsWith('/search/multi'));
+        return http.Response(
+          jsonEncode({
+            'results': [
+              {'media_type': 'movie', 'id': 550, 'title': 'Fight Club', 'release_date': '1999-10-15', 'genre_ids': [18], 'vote_average': 8.4, 'poster_path': '/fc.jpg', 'backdrop_path': '/fcb.jpg'},
+              {'media_type': 'tv', 'id': 1396, 'name': 'Breaking Bad', 'first_air_date': '2008-01-20', 'genre_ids': [18, 80], 'poster_path': null},
+              {'media_type': 'person', 'id': 287, 'name': 'Brad Pitt'},
+            ],
+          }),
+          200,
+        );
+      }),
+    );
+    final r = await t.search('fight');
+    expect(r.movies.single.title, 'Fight Club');
+    expect(r.movies.single.year, 1999);
+    expect(r.movies.single.poster, 'https://image.tmdb.org/t/p/w500/fc.jpg');
+    expect(r.series.single.id, 't1396');
+    expect(r.series.single.poster, isNull);
+    expect(r.people, ['Brad Pitt']);
+    expect(byId('m550').title, 'Fight Club');
+    expect(t.posterFor(byId('m550')), isNotNull);
+    remoteShows.clear();
+  });
+
+  test('details fill in cast, director and seasons for a searched series', () async {
+    final t = Tmdb(
+      key: 'abc123',
+      client: MockClient((req) async {
+        if (req.url.path.endsWith('/tv/1396')) {
+          return http.Response(
+            jsonEncode({
+              'overview': 'A teacher turns to crime.',
+              'genres': [
+                {'id': 18, 'name': 'Drama'},
+              ],
+              'created_by': [
+                {'name': 'Vince Gilligan'},
+              ],
+              'seasons': [
+                {'season_number': 0, 'episode_count': 5},
+                {'season_number': 1, 'episode_count': 7},
+                {'season_number': 2, 'episode_count': 13},
+              ],
+              'credits': {
+                'cast': [
+                  {'name': 'Bryan Cranston'},
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('{"episodes":[]}', 200);
+      }),
+    );
+    remoteShows['t1396'] = const Show(id: 't1396', kind: Kind.series, title: 'Breaking Bad', pt: 'Breaking Bad', year: 2008, genre: 'Drama', r: 8.9, h: 1, v: 1, cast: [], dir: '', syn: '');
+    final full = await t.details(byId('t1396'));
+    expect(full.seasons, [7, 13]);
+    expect(full.dir, 'Vince Gilligan');
+    expect(full.castNames, ['Bryan Cranston']);
+    expect(full.detailed, isTrue);
+    remoteShows.clear();
+  });
+
+  test('a search that fails throws instead of showing nothing', () async {
+    final t = Tmdb(key: 'abc123', client: MockClient((_) async => http.Response('no', 401)));
+    expect(() => t.search('x'), throwsA(isA<TmdbException>()));
+  });
 }

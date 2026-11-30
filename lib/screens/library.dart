@@ -47,7 +47,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
     var items = s.newUser
         ? <Show>[]
-        : titles
+        : catalogue
               .where(
                 (t) =>
                     s.status[t.id] != null &&
@@ -63,7 +63,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       });
     }
 
-    double progress(Show t) => t.isMovie ? (s.status[t.id] == 'completed' ? 1 : 0) : s.watchedCount(t) / t.totalEps;
+    double progress(Show t) => t.isMovie ? (s.status[t.id] == 'completed' ? 1 : 0) : (t.totalEps == 0 ? 0.0 : s.watchedCount(t) / t.totalEps);
     String progText(Show t) => t.isMovie ? (s.status[t.id] == 'completed' ? 'Done' : '–') : '${s.watchedCount(t)}/${t.totalEps}';
 
     final sort = _sortLabel[s.libSort]!;

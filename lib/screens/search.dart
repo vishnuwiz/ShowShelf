@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data.dart';
 import '../shell.dart';
 import '../state.dart';
 import '../theme.dart';
+import '../tmdb.dart';
 import '../ui/kit.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -18,16 +21,64 @@ class _SearchScreenState extends State<SearchScreen> {
 
   static const _trending = ['Frieren', 'Severance', 'Sci-Fi', 'Interstellar', 'Thriller'];
 
+  Timer? _debounce;
+  int _seq = 0;
+  SearchResults? _remote; // results for [_remoteFor]
+  String _remoteFor = '';
+  bool _loading = false;
+  String? _error;
+
   @override
   void initState() {
     super.initState();
-    _q.addListener(() => setState(() {}));
+    _q.addListener(() {
+      setState(() {});
+      _schedule();
+    });
+    if (widget.initial.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _schedule());
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _q.dispose();
     super.dispose();
+  }
+
+  /// Searches TMDB shortly after the last keystroke.
+  void _schedule() {
+    _debounce?.cancel();
+    if (!Tmdb.instance.enabled || !mounted) return;
+    final q = _q.text.trim();
+    if (q.length < 2) {
+      _seq++;
+      setState(() {
+        _remote = null;
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
+    setState(() => _loading = true);
+    _debounce = Timer(const Duration(milliseconds: 350), () async {
+      final my = ++_seq;
+      try {
+        final r = await Tmdb.instance.search(q);
+        if (!mounted || my != _seq) return;
+        setState(() {
+          _remote = r;
+          _remoteFor = q;
+          _loading = false;
+          _error = null;
+        });
+      } catch (e) {
+        if (!mounted || my != _seq) return;
+        setState(() {
+          _loading = false;
+          _error = e is TmdbException ? e.message : 'Could not reach TMDB. Check your connection.';
+        });
+      }
+    });
   }
 
   void _use(String v) => _q.value = TextEditingValue(
@@ -42,11 +93,19 @@ class _SearchScreenState extends State<SearchScreen> {
     final top = MediaQuery.paddingOf(context).top;
     final q = _q.text.trim().toLowerCase();
 
+    // With a TMDB key the results are real titles from TMDB; without one, the built-in catalogue.
+    final live = Tmdb.instance.enabled;
+    final rem = live ? _remote : null;
     bool hit(Show t) => t.title.toLowerCase().contains(q) || t.genre.toLowerCase().contains(q);
-    final movies = q.isEmpty ? <Show>[] : titles.where((t) => t.isMovie && hit(t)).toList();
-    final tv = q.isEmpty ? <Show>[] : titles.where((t) => !t.isMovie && hit(t)).toList();
-    final ppl = q.isEmpty ? <String>[] : people.keys.where((id) => people[id]!.toLowerCase().contains(q)).toList();
-    final sugg = q.isEmpty ? <Show>[] : titles.where((t) => t.title.toLowerCase().startsWith(q)).take(3).toList();
+    final movies = q.isEmpty ? <Show>[] : (live ? (rem?.movies ?? <Show>[]) : titles.where((t) => t.isMovie && hit(t)).toList());
+    final tv = q.isEmpty ? <Show>[] : (live ? (rem?.series ?? <Show>[]) : titles.where((t) => !t.isMovie && hit(t)).toList());
+    final ppl = q.isEmpty
+        ? <String>[]
+        : (live ? (rem?.people ?? <String>[]) : people.values.where((n) => n.toLowerCase().contains(q)).toList());
+    final sugg = q.isEmpty
+        ? <Show>[]
+        : (live ? [...movies, ...tv].take(3).toList() : titles.where((t) => t.title.toLowerCase().startsWith(q)).take(3).toList());
+    final settled = !live || (!_loading && _error == null && rem != null && _remoteFor == _q.text.trim());
 
     Widget results(List<Show> list, bool showKind) => Entrance(
       key: ValueKey('$q$showKind'),
@@ -58,7 +117,10 @@ class _SearchScreenState extends State<SearchScreen> {
               child: TitleRow(
                 t,
                 line2: showKind ? '${t.kindLabel} · ${t.genre} · ${t.year}' : '${t.genre} · ${t.year}',
-                onTap: () => openTitle(context, t.id),
+                onTap: () {
+                  s.addRecent(_q.text);
+                  openTitle(context, t.id);
+                },
                 trailing: Rating(t.r.toStringAsFixed(1)),
               ),
             ),
@@ -192,6 +254,14 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
         ] else ...[
+          if (!live)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              child: Text(
+                'Searching the built-in titles. Run with --dart-define-from-file=tmdb.json to search all of TMDB.',
+                style: ts(12, height: 1.5, color: c.sub),
+              ),
+            ),
           if (sugg.isNotEmpty) ...[
             const SizedBox(height: 18),
             PillRow(children: [for (final t in sugg) Pill(t.title, on: false, padH: 16, onTap: () => _use(t.title))]),
@@ -200,7 +270,7 @@ class _SearchScreenState extends State<SearchScreen> {
           if (tv.isNotEmpty) ...[const H2('TV shows', top: 22, bottom: 8), results(tv, true)],
           if (ppl.isNotEmpty) ...[
             const H2('People', top: 22, bottom: 8),
-            for (final (i, id) in ppl.indexed)
+            for (final (i, name) in ppl.indexed)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                 child: Container(
@@ -208,14 +278,17 @@ class _SearchScreenState extends State<SearchScreen> {
                   decoration: cardDeco(c, 18),
                   child: Row(
                     children: [
-                      Avatar(people[id]!, color: hsl(i * 60 + 210, 35, 32), size: 48),
+                      Avatar(name, color: hsl(i * 60 + 210, 35, 32), size: 48),
                       const SizedBox(width: 12),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(people[id]!, style: ts(15, w: FontWeight.w600)),
+                          Text(name, style: ts(15, w: FontWeight.w600)),
                           const SizedBox(height: 2),
-                          Text('Actor · ${titles.where((t) => t.cast.contains(id)).length} titles', style: ts(13, color: c.sub)),
+                          Text(
+                            live ? 'Cast and crew' : 'Actor · ${titles.where((t) => t.cast.any((id) => people[id] == name)).length} titles',
+                            style: ts(13, color: c.sub),
+                          ),
                         ],
                       ),
                     ],
@@ -223,7 +296,17 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
               ),
           ],
-          if (movies.isEmpty && tv.isEmpty && ppl.isEmpty)
+          if (live && _loading && rem == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 56),
+              child: Center(child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3))),
+            ),
+          if (live && _error != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 40, 20, 0),
+              child: Text(_error!, textAlign: TextAlign.center, style: ts(14, height: 1.5, color: c.sub)),
+            ),
+          if (movies.isEmpty && tv.isEmpty && ppl.isEmpty && settled)
             Padding(
               padding: const EdgeInsets.only(top: 56),
               child: Column(

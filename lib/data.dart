@@ -23,6 +23,9 @@ class Show {
     this.seasons = const [],
     this.fs,
     this.poster,
+    this.backdrop,
+    this.castNames = const [],
+    this.detailed = false,
   });
 
   final String id, title, genre, dir, syn;
@@ -34,6 +37,54 @@ class Show {
   final List<int> seasons; // episodes per season (series/anime only)
   final double? fs; // poster title size override, fraction of poster width
   final String? poster; // optional poster image URL; the painted art is used when null or it fails to load
+  final String? backdrop; // optional wide image URL
+  final List<String> castNames; // real titles from search list actor names directly; the built-in ones use [cast] ids
+  final bool detailed; // searched titles: runtime, cast and seasons have been loaded
+
+  /// True for titles found through search (ids like m550 and t1396), not the built-in catalogue.
+  bool get isRemote => RegExp(r'^[mt]\d+$').hasMatch(id);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'kind': kind.name,
+    'title': title,
+    'year': year,
+    'genre': genre,
+    'r': r,
+    'run': run,
+    'dir': dir,
+    'syn': syn,
+    'seasons': seasons,
+    'poster': poster,
+    'backdrop': backdrop,
+    'cast': castNames,
+  };
+
+  factory Show.fromJson(Map<String, dynamic> j) {
+    final id = j['id'] as String;
+    final n = int.tryParse(id.substring(1)) ?? id.hashCode.abs();
+    final title = j['title'] as String;
+    return Show(
+      id: id,
+      kind: Kind.values.firstWhere((k) => k.name == j['kind'], orElse: () => Kind.movie),
+      title: title,
+      pt: title,
+      year: (j['year'] as num?)?.toInt() ?? 0,
+      genre: j['genre'] as String? ?? '',
+      r: (j['r'] as num?)?.toDouble() ?? 0,
+      h: (n * 37) % 360,
+      v: n % 4,
+      cast: const [],
+      castNames: List<String>.from(j['cast'] as List? ?? const []),
+      dir: j['dir'] as String? ?? '',
+      syn: j['syn'] as String? ?? '',
+      run: (j['run'] as num?)?.toInt() ?? 0,
+      seasons: List<int>.from(j['seasons'] as List? ?? const []),
+      poster: j['poster'] as String?,
+      backdrop: j['backdrop'] as String?,
+      detailed: true,
+    );
+  }
 
   bool get isMovie => kind == Kind.movie;
   int get totalEps => seasons.fold(0, (a, b) => a + b);
@@ -357,7 +408,14 @@ const titles = <Show>[
   ),
 ];
 
-Show byId(String id) => titles.firstWhere((t) => t.id == id);
+/// Titles found through search (see tmdb.dart), by id. Filled at run time and
+/// restored from the saved library.
+final remoteShows = <String, Show>{};
+
+/// The built-in catalogue plus every searched title seen so far.
+Iterable<Show> get catalogue => [...titles, ...remoteShows.values];
+
+Show byId(String id) => remoteShows[id] ?? titles.firstWhere((t) => t.id == id);
 
 enum RelType { ep, season, movie }
 

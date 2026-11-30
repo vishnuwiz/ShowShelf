@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:showshelf/cloud_store.dart';
+import 'package:showshelf/data.dart';
 import 'package:showshelf/state.dart';
 
 class FakeCloud implements CloudStore {
@@ -33,6 +34,37 @@ void main() {
     expect(b.ratings, a.ratings);
     expect(b.reminders, a.reminders);
     expect(b.recents, a.recents);
+    a.dispose();
+    b.dispose();
+  });
+
+  test('searched titles in the library survive the cloud round trip', () {
+    remoteShows['m550'] = const Show(
+      id: 'm550',
+      kind: Kind.movie,
+      title: 'Fight Club',
+      pt: 'Fight Club',
+      year: 1999,
+      genre: 'Drama',
+      r: 8.4,
+      h: 0,
+      v: 0,
+      cast: [],
+      castNames: ['Edward Norton'],
+      dir: 'David Fincher',
+      syn: '',
+      run: 139,
+      poster: 'https://image.tmdb.org/t/p/w500/x.jpg',
+      detailed: true,
+    );
+    final a = AppState(loadHome: false)..setStatus('m550', 'completed');
+    final doc = a.toCloud();
+    remoteShows.clear();
+    final b = AppState(loadHome: false)..applyCloud(doc);
+    expect(b.status['m550'], 'completed');
+    expect(byId('m550').title, 'Fight Club');
+    expect(byId('m550').castNames, ['Edward Norton']);
+    remoteShows.clear();
     a.dispose();
     b.dispose();
   });

@@ -184,13 +184,16 @@ class MovieScreen extends StatelessWidget {
     final segIdx = seg.indexWhere((x) => x.$1 == s.status[t.id]);
     final mine = s.ratings[t.id] ?? 0;
     final crew = [
-      for (final (i, id) in t.cast.indexed) (people[id]!, const ['Lead', 'Supporting', 'Featured'][i], hsl(t.h + i * 70, 35, 32)),
-      (t.dir, switch (t.kind) { Kind.movie => 'Director', Kind.series => 'Creator', Kind.anime => 'Studio' }, hsl(t.h + 200, 30, 30)),
+      if (t.castNames.isNotEmpty)
+        for (final (i, n) in t.castNames.indexed) (n, i == 0 ? 'Lead' : (i < 3 ? 'Supporting' : 'Featured'), hsl(t.h + i * 70, 35, 32))
+      else
+        for (final (i, id) in t.cast.indexed) (people[id]!, const ['Lead', 'Supporting', 'Featured'][i], hsl(t.h + i * 70, 35, 32)),
+      if (t.dir.isNotEmpty) (t.dir, switch (t.kind) { Kind.movie => 'Director', Kind.series => 'Creator', Kind.anime => 'Studio' }, hsl(t.h + 200, 30, 30)),
     ];
 
     return _DetailScaffold(
       show: t,
-      meta: '${t.year} · ${t.run ~/ 60}h ${t.run % 60}m · ${t.genre}',
+      meta: [if (t.year > 0) '${t.year}', if (t.run > 0) '${t.run ~/ 60}h ${t.run % 60}m', if (t.genre.isNotEmpty) t.genre].join(' · '),
       backdrop: 330,
       overlap: 132,
       posterW: 116,
@@ -283,7 +286,7 @@ class MovieScreen extends StatelessWidget {
         const H2('Similar'),
         HRow(
           children: [
-            for (final m in titles.where((x) => x.isMovie && x.id != t.id).take(5))
+            for (final m in catalogue.where((x) => x.isMovie && x.id != t.id && x.isRemote == t.isRemote).take(8))
               PosterCard(m, width: 112, onTap: () => openTitle(context, m.id), caption: '${m.r.toStringAsFixed(1)} · ${m.year}'),
           ],
         ),

@@ -144,6 +144,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       },
       'reminders': (reminders.toList()..sort()),
       'recents': List<String>.of(recents),
+      // Searched titles in the library, so they can be shown again after a restart.
+      'shows': {
+        for (final t in remoteShows.values)
+          if (t.detailed && (status.containsKey(t.id) || ratings.containsKey(t.id) || watched.any((k) => k.startsWith('${t.id}-')))) t.id: t.toJson(),
+      },
     };
   }
 
@@ -154,7 +159,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
     // A library saved before the real catalogue was added may hold ids of titles that no longer
     // exist (the old fictional ones). Skip those so they do not inflate counts or linger unseen.
-    final known = {for (final t in titles) t.id};
+    for (final e in map(d['shows']).entries) {
+      try {
+        remoteShows[e.key] = Show.fromJson(Map<String, dynamic>.from(e.value as Map));
+      } catch (err) {
+        debugPrint('ShowShelf: skipped saved title ${e.key}: $err');
+      }
+    }
+    final known = {for (final t in titles) t.id, ...remoteShows.keys};
 
     dark = d['dark'] as bool? ?? dark;
     status
@@ -303,6 +315,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _set(() => on ? reminders.add(key) : reminders.remove(key));
     _changed();
     showToast(on ? 'Reminder on' : 'Reminder off');
+  }
+
+  void addRecent(String r) {
+    final v = r.trim();
+    if (v.isEmpty) return;
+    _set(() => recents = [v, ...recents.where((x) => x.toLowerCase() != v.toLowerCase())].take(8).toList());
+    _changed();
   }
 
   void removeRecent(String r) {
