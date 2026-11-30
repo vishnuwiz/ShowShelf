@@ -12,7 +12,20 @@
           "package_name": "com.vishnu.showshelf"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "905009635182-osabu0g9q7pdkqga8pe746ueo0vl96so.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.vishnu.showshelf",
+            "certificate_hash": "fe6c81c5f67137e1d4e9e2f9042a2c177965a9b5"
+          }
+        },
+        {
+          "client_id": "905009635182-s5jane0vhcdocuon54lk4t4iub7bffnu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBEdUBcdPr-tZkHVAWkoNK5sD01KA0L6D4"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "905009635182-s5jane0vhcdocuon54lk4t4iub7bffnu.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
