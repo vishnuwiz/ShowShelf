@@ -254,6 +254,23 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                       radius: 14,
                       onTap: (i) => s.setDark(i == 0),
                     ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Haptic feedback', style: ts(15, w: FontWeight.w600)),
+                              const SizedBox(height: 2),
+                              Text('A tap you can feel on ticks, stars and finished series.', style: ts(13, color: c.sub, height: 1.35)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SsSwitch(on: s.haptics, label: 'Haptic feedback', onTap: () => s.setHaptics(!s.haptics)),
+                      ],
+                    ),
                   ],
                 ),
               ),

@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:showshelf/data.dart';
+import 'package:showshelf/haptics.dart';
 import 'package:showshelf/main.dart';
 import 'package:showshelf/profile.dart';
 import 'package:showshelf/state.dart';
 import 'package:showshelf/tmdb.dart';
+import 'package:showshelf/ui/confetti.dart';
 import 'package:showshelf/ui/kit.dart';
 
 import 'fakes.dart';
@@ -42,6 +44,9 @@ Future<void> tapTab(WidgetTester tester, String name) async {
 }
 
 void main() {
+  setUpAll(() => Haptics.enabled = false);
+  tearDownAll(() => Haptics.enabled = true);
+
   testWidgets('a new account starts with empty states, never sample content', (tester) async {
     await boot(tester);
     expect(find.text('Welcome back, Tess'), findsOneWidget);
@@ -87,9 +92,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1300));
     await tester.pump();
     expect(s.isWatched('t200', 2, 2), isTrue);
-    expect(find.text('Season 2 complete'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 2400));
+    expect(find.text('Series complete'), findsOneWidget); // it was the last episode of the last season
+    expect(find.byType(ConfettiBurst), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 3600));
     await tester.pumpAndSettle();
+    expect(find.byType(ConfettiBurst), findsNothing);
     expect(find.text('Nothing in progress'), findsOneWidget); // every episode is watched now
   });
 
@@ -163,7 +170,7 @@ void main() {
     expect(find.text('Nothing releases on this day'), findsOneWidget);
   });
 
-  testWidgets('finishing a season shows the completion pill', (tester) async {
+  testWidgets('finishing the last season shows the series pill, confetti and marks it completed', (tester) async {
     final s = await boot(tester, saved: savedLibrary());
     await tester.tap(find.text('Beta Series').first);
     await tester.pumpAndSettle();
@@ -171,11 +178,51 @@ void main() {
     await tester.scrollUntilVisible(find.text('Mark season watched'), 200, scrollable: mainScroll());
     await tester.tap(find.text('Mark season watched'));
     await tester.pump();
-    expect(find.text('Season 2 complete'), findsOneWidget);
+    expect(find.text('Series complete'), findsOneWidget);
     expect(s.watchedCount(byId('t200')), 5);
+    expect(s.status['t200'], 'completed');
+    expect(s.confettiEpoch, 1);
+    expect(find.byType(ConfettiBurst), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 3600));
+    await tester.pumpAndSettle();
+    expect(find.text('Series complete'), findsNothing);
+    expect(find.byType(ConfettiBurst), findsNothing);
+  });
+
+  testWidgets('finishing one season of several shows the season pill and no confetti', (tester) async {
+    final s = await boot(tester, saved: savedLibrary());
+    s.markSeason('t200', 1);
+    await tester.pump();
+    expect(find.text('Season 1 complete'), findsOneWidget);
+    expect(s.confetti, isFalse);
+    expect(find.byType(ConfettiBurst), findsNothing);
+    expect(s.status['t200'], 'watching');
     await tester.pump(const Duration(milliseconds: 2400));
     await tester.pumpAndSettle();
-    expect(find.text('Season 2 complete'), findsNothing);
+    expect(find.text('Season 1 complete'), findsNothing);
+  });
+
+  testWidgets('confetti draws nothing when the system asks for reduced motion', (tester) async {
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(disableAnimations: true),
+        child: Directionality(textDirection: TextDirection.ltr, child: ConfettiBurst()),
+      ),
+    );
+    expect(find.byType(CustomPaint), findsNothing);
+  });
+
+  testWidgets('the haptic switch in Profile turns haptics off and saves it', (tester) async {
+    final s = await boot(tester, saved: savedLibrary());
+    await tapTab(tester, 'Profile');
+    await tester.scrollUntilVisible(find.text('Haptic feedback'), 300, scrollable: mainScroll());
+    expect(s.haptics, isTrue);
+    await tester.tap(find.byType(SsSwitch)); // the only switch on the Profile screen
+    await tester.pumpAndSettle();
+    expect(s.haptics, isFalse);
+    expect(s.toCloud()['haptics'], isFalse);
+    expect(Haptics.on, isFalse);
+    Haptics.on = true; // static, so put it back for the other tests
   });
 
   testWidgets('watchlist button, rating and TMDB recommendations on a movie', (tester) async {

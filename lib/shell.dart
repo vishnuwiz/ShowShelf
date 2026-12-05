@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data.dart';
+import 'haptics.dart';
 import 'screens/calendar.dart';
 import 'screens/details.dart';
 import 'screens/discover.dart';
@@ -14,6 +15,7 @@ import 'screens/search.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'tmdb.dart';
+import 'ui/confetti.dart';
 import 'ui/kit.dart';
 
 /// Screen transition: fade plus a short rise (340ms).
@@ -128,6 +130,7 @@ class _ShellState extends State<Shell> {
                         ),
                       ),
                       const _Overlays(),
+                      if (s.confetti) Positioned.fill(child: ConfettiBurst(key: ValueKey('confetti${s.confettiEpoch}'), seed: s.confettiEpoch)),
                     ],
                   ),
                 ),
@@ -188,14 +191,17 @@ class _NavBar extends StatelessWidget {
                           label: _tabs[i].$2,
                           selected: i == index,
                           press: false,
-                          onTap: () => onTap(i),
+                          onTap: () {
+                            if (i != index) Haptics.select();
+                            onTap(i);
+                          },
                           child: TweenAnimationBuilder<Color?>(
                             tween: ColorTween(end: i == index ? c.accentInk : c.sub),
                             duration: ms(context, 250),
                             builder: (_, col, _) => Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Ic(_tabs[i].$1, size: 24, color: col),
+                                Pop(trigger: i == index, child: Ic(_tabs[i].$1, size: 24, color: col)),
                                 const SizedBox(height: 4),
                                 Text(
                                   _tabs[i].$2,

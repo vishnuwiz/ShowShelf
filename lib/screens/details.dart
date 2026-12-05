@@ -249,7 +249,11 @@ class MovieScreen extends StatelessWidget {
                       width: 44,
                       height: 44,
                       child: Center(
-                        child: Ic(I.star, size: 28, stroke: 1.6, fill: n <= mine, color: n <= mine ? c.accentInk : c.sub),
+                        child: Pop(
+                          trigger: n <= mine,
+                          delay: (n - 1) * 45,
+                          child: Ic(I.star, size: 28, stroke: 1.6, fill: n <= mine, color: n <= mine ? c.accentInk : c.sub),
+                        ),
                       ),
                     ),
                   ),
@@ -478,7 +482,7 @@ class _EpisodeRow extends StatelessWidget {
                 border: Border.all(color: w ? Colors.transparent : c.line, width: 1.5),
               ),
               alignment: Alignment.center,
-              child: w ? DrawCheck(color: c.onAccent) : Ic(I.plus, size: 20, color: c.sub),
+              child: Pop(trigger: w, child: w ? DrawCheck(color: c.onAccent) : Ic(I.plus, size: 20, color: c.sub)),
             ),
           ),
         ],
