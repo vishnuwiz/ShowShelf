@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'cloud_store.dart';
 import 'data.dart';
+import 'haptics.dart';
 
 /// Whole-app state: the signed-in person's library and the UI around it.
 /// Starts empty; [restore] fills it from their Firestore document.
@@ -17,6 +18,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool loading;
 
   bool dark = true;
+
+  /// Vibration on taps and celebrations. Saved with the library.
+  bool haptics = true;
   int tab = 0; // 0 home, 1 discover, 2 library, 3 calendar, 4 profile
   int tabEpoch = 0; // bumps on every tab tap so the tab's stack resets
 
@@ -41,8 +45,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   String toast = '';
   String celebrate = '';
 
+  /// Bumps each time a whole series is finished; the confetti layer plays once per value.
+  int confettiEpoch = 0;
+  bool confetti = false;
+
   final List<Timer> _timers = [];
-  Timer? _toastTimer, _celebrateTimer, _saveTimer;
+  Timer? _toastTimer, _celebrateTimer, _confettiTimer, _saveTimer;
   bool _ready = false, _dirty = false, _observing = false;
 
   void _later(Duration d, VoidCallback fn) {
@@ -64,7 +72,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _disposed = true;
-    for (final t in [..._timers, _toastTimer, _celebrateTimer, _saveTimer]) {
+    for (final t in [..._timers, _toastTimer, _celebrateTimer, _confettiTimer, _saveTimer]) {
       t?.cancel();
     }
     if (_observing) WidgetsBinding.instance.removeObserver(this);
@@ -137,6 +145,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return {
       'v': 1,
       'dark': dark,
+      'haptics': haptics,
       'status': Map<String, String>.of(status),
       'ratings': Map<String, int>.of(ratings),
       'watched': {
@@ -170,6 +179,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final known = remoteShows.keys.toSet();
 
     dark = d['dark'] as bool? ?? dark;
+    haptics = Haptics.on = d['haptics'] as bool? ?? haptics;
     status
       ..clear()
       ..addAll({for (final e in map(d['status']).entries) if (known.contains(e.key)) e.key: e.value as String});
@@ -236,6 +246,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _changed();
   }
 
+  void setHaptics(bool v) {
+    _set(() => haptics = Haptics.on = v);
+    if (v) Haptics.select(); // let the person feel what they just switched on
+    _changed();
+  }
+
   void setTab(int i) => _set(() {
     tab = i;
     tabEpoch++;
@@ -259,14 +275,39 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _toastTimer = Timer(const Duration(milliseconds: 1800), () => _set(() => toast = ''));
   }
 
-  void _checkSeasonDone(String id, int s) {
+  /// True when every episode of every season of [id] is watched.
+  bool seriesDone(String id) {
+    final t = byId(id);
+    if (t.isMovie || t.seasons.isEmpty) return false;
+    for (var s = 1; s <= t.seasons.length; s++) {
+      for (var e = 1; e <= t.seasons[s - 1]; e++) {
+        if (!isWatched(id, s, e)) return false;
+      }
+    }
+    return true;
+  }
+
+  /// Shows the pill (and, for a whole series, the confetti) when [s] was just finished.
+  bool _checkSeasonDone(String id, int s) {
     final t = byId(id);
     for (var e = 1; e <= t.seasons[s - 1]; e++) {
-      if (!isWatched(id, s, e)) return;
+      if (!isWatched(id, s, e)) return false;
     }
+    final series = seriesDone(id);
     _celebrateTimer?.cancel();
-    celebrate = 'Season $s complete';
-    _celebrateTimer = Timer(const Duration(milliseconds: 2300), () => _set(() => celebrate = ''));
+    celebrate = series ? 'Series complete' : 'Season $s complete';
+    _celebrateTimer = Timer(Duration(milliseconds: series ? 3200 : 2300), () => _set(() => celebrate = ''));
+    if (series) {
+      status[id] = 'completed';
+      confettiEpoch++;
+      confetti = true;
+      _confettiTimer?.cancel();
+      _confettiTimer = Timer(const Duration(milliseconds: 3400), () => _set(() => confetti = false));
+      Haptics.series();
+    } else {
+      Haptics.season();
+    }
+    return true;
   }
 
   /// Home card: show the success state, then advance to the next episode of [id].
@@ -279,7 +320,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _touch(id);
       _changed();
       marking = false;
-      _checkSeasonDone(id, nx.s);
+      if (!_checkSeasonDone(id, nx.s)) Haptics.light();
     });
   }
 
@@ -288,7 +329,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       final k = epKey(id, s, e);
       if (!watched.remove(k)) {
         watched.add(k);
-        _checkSeasonDone(id, s);
+        if (!_checkSeasonDone(id, s)) Haptics.light();
       }
       _touch(id);
     });
@@ -326,6 +367,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _touch(id);
     });
     _changed();
+    Haptics.light();
     showToast(adding ? 'Added to watchlist' : 'Removed from watchlist');
   }
 
@@ -335,12 +377,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       _touch(id);
     });
     _changed();
+    Haptics.select();
   }
 
   void toggleReminder(String key) {
     final on = !reminders.contains(key);
     _set(() => on ? reminders.add(key) : reminders.remove(key));
     _changed();
+    Haptics.light();
     showToast(on ? 'Reminder on' : 'Reminder off');
   }
 

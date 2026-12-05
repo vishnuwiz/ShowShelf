@@ -465,7 +465,7 @@ class _UpNextRow extends StatelessWidget {
           height: 44,
           decoration: BoxDecoration(color: on ? c.accent : c.bg, borderRadius: BorderRadius.circular(14)),
           alignment: Alignment.center,
-          child: Ic(I.bell, fill: on, color: on ? c.onAccent : c.sub),
+          child: Pop(trigger: on, wiggle: true, child: Ic(I.bell, fill: on, color: on ? c.onAccent : c.sub)),
         ),
       ),
     );

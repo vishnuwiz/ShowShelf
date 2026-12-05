@@ -794,3 +794,49 @@ class SsButton extends StatelessWidget {
     );
   }
 }
+
+
+/// Bounces its child each time [trigger] turns true: a quick squash, a bigger
+/// overshoot, then rest. [wiggle] adds a small bell-like rotation. Does nothing
+/// when the system asks for reduced motion.
+class Pop extends StatefulWidget {
+  const Pop({super.key, required this.trigger, required this.child, this.wiggle = false, this.delay = 0});
+  final bool trigger, wiggle;
+  final int delay; // ms before the bounce starts
+  final Widget child;
+
+  @override
+  State<Pop> createState() => _PopState();
+}
+
+class _PopState extends State<Pop> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: 520 + widget.delay));
+
+  @override
+  void didUpdateWidget(Pop old) {
+    super.didUpdateWidget(old);
+    if (widget.trigger && !old.trigger && !MediaQuery.of(context).disableAnimations) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lead = widget.delay / (520 + widget.delay);
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (context, child) {
+        final t = ((_c.value - lead) / (1 - lead)).clamp(0.0, 1.0);
+        if (t == 0 || t == 1) return child!;
+        final scale = 1 + .38 * math.sin(math.pi * Curves.easeOutCubic.transform(t)) * (1 - t * .4);
+        final turn = widget.wiggle ? math.sin(t * math.pi * 4) * .35 * (1 - t) : 0.0;
+        return Transform.rotate(angle: turn, child: Transform.scale(scale: scale, child: child));
+      },
+    );
+  }
+}
