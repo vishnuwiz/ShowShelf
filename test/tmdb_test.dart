@@ -203,10 +203,26 @@ void main() {
       bad.list('/movie/popular', movie: true),
       throwsA(isA<TmdbException>().having((e) => e.message, 'message', contains('rejected the API key'))),
     );
-    final offline = Tmdb(key: 'abc123', client: MockClient((_) async => throw http.ClientException('no route')));
+    final offline = Tmdb(key: 'abc123', client: MockClient((_) async => throw http.ClientException('no route')))
+      ..retryDelay = Duration.zero;
     await expectLater(
       offline.list('/movie/popular', movie: true),
       throwsA(isA<TmdbException>().having((e) => e.message, 'message', contains('Could not reach TMDB'))),
     );
+  });
+
+  test('a connection reset is retried and the request then succeeds', () async {
+    var calls = 0;
+    final t = Tmdb(
+      key: 'abc123',
+      client: MockClient((_) async {
+        calls++;
+        if (calls < 3) throw http.ClientException('Connection reset by peer');
+        return http.Response('{"results": []}', 200);
+      }),
+    )..retryDelay = Duration.zero;
+    final list = await t.list('/movie/popular', movie: true);
+    expect(list, isEmpty);
+    expect(calls, 3);
   });
 }

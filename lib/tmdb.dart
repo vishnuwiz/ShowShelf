@@ -298,23 +298,61 @@ class Tmdb extends ChangeNotifier {
   /// Why the last request failed, in words a person can act on. Null after a success.
   String? lastProblem;
 
+  /// Some networks reset TLS connections to TMDB at random, and a burst of parallel
+  /// requests makes it worse. So requests run a few at a time and are retried.
+  static const _maxParallel = 3;
+  static const _attempts = 4;
+  int _running = 0;
+  final _waiting = <Completer<void>>[];
+  Duration retryDelay = const Duration(milliseconds: 500);
+
+  Future<void> _acquire() async {
+    if (_running < _maxParallel) {
+      _running++;
+      return;
+    }
+    final c = Completer<void>();
+    _waiting.add(c);
+    await c.future;
+  }
+
+  void _release() {
+    if (_waiting.isNotEmpty) {
+      _waiting.removeAt(0).complete();
+    } else {
+      _running--;
+    }
+  }
+
   Future<Map<String, dynamic>?> _get(String path, [Map<String, String> params = const {}]) async {
     final q = {...params, if (_isV3) 'api_key': _key};
     final uri = Uri.parse('$_api$path').replace(queryParameters: q.isEmpty ? null : q);
-    final http.Response res;
+    await _acquire();
     try {
-      res = await _client.get(uri, headers: _headers).timeout(const Duration(seconds: 12));
-    } on TimeoutException {
-      lastProblem = 'TMDB did not answer in time. Some mobile networks block TMDB. Try Wi-Fi, another network, or set Private DNS to dns.google.';
-      debugPrint('TMDB: $path timed out');
-      return null;
-    } catch (e) {
-      var why = e.toString().split('\n').first;
-      if (why.length > 160) why = '${why.substring(0, 160)}…';
-      lastProblem = 'Could not reach TMDB. Check your connection. Some networks block TMDB; try Wi-Fi, another network, or set Private DNS to dns.google.\n\nDetail: $why';
-      debugPrint('TMDB: $path failed: $e');
-      return null;
+      http.Response? res;
+      for (var attempt = 1; attempt <= _attempts; attempt++) {
+        try {
+          res = await _client.get(uri, headers: _headers).timeout(const Duration(seconds: 12));
+          break;
+        } on TimeoutException {
+          lastProblem = 'TMDB did not answer in time. Some mobile networks block TMDB. Try Wi-Fi, another network, or set Private DNS to dns.google.';
+          debugPrint('TMDB: $path timed out (attempt $attempt)');
+        } catch (e) {
+          var why = e.toString().split('\n').first;
+          if (why.length > 160) why = '${why.substring(0, 160)}…';
+          lastProblem = 'Could not reach TMDB. Check your connection. Some networks block TMDB; try Wi-Fi, another network, or set Private DNS to dns.google.\n\nDetail: $why';
+          debugPrint('TMDB: $path failed (attempt $attempt): $e');
+        }
+        if (attempt < _attempts) await Future<void>.delayed(retryDelay * attempt);
+      }
+      if (res == null) return null;
+      return _read(path, res);
+    } finally {
+      _release();
     }
+  }
+
+  Map<String, dynamic>? _read(String path, http.Response res) {
     if (res.statusCode != 200) {
       lastProblem = switch (res.statusCode) {
         401 => 'TMDB rejected the API key. Check the key in tmdb.json.',
