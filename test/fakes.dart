@@ -120,7 +120,7 @@ class NeverCloud implements CloudStore {
 
 Map<String, dynamic> movieJson(int id, String title, {double r = 7.5, String date = '2020-01-01', String? poster}) => {
   'id': id,
-  if (poster != null) 'poster_path': poster,
+  'poster_path': ?poster,
   'title': title,
   'release_date': date,
   'vote_average': r,
@@ -130,7 +130,7 @@ Map<String, dynamic> movieJson(int id, String title, {double r = 7.5, String dat
 
 Map<String, dynamic> tvJson(int id, String name, {bool anime = false, double r = 8.0, String date = '2021-05-01', String? poster}) => {
   'id': id,
-  if (poster != null) 'poster_path': poster,
+  'poster_path': ?poster,
   'name': name,
   'first_air_date': date,
   'vote_average': r,
