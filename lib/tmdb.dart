@@ -103,7 +103,7 @@ class Tmdb extends ChangeNotifier {
       }
       if (j == null) {
         _lists.remove(key); // let the next visit try again
-        throw TmdbException('TMDB could not answer. Check your connection.');
+        throw TmdbException(lastProblem ?? 'TMDB could not answer. Check your connection.');
       }
       return [
         for (final r in ((j['results'] as List?) ?? const []).whereType<Map>())
@@ -159,7 +159,7 @@ class Tmdb extends ChangeNotifier {
   /// Movies, series and people matching [query]. Throws [TmdbException] when TMDB cannot answer.
   Future<SearchResults> search(String query) async {
     final j = await _get('/search/multi', {'query': query, 'include_adult': 'false'});
-    if (j == null) throw TmdbException('TMDB could not answer. Check your API key and connection.');
+    if (j == null) throw TmdbException(lastProblem ?? 'TMDB could not answer. Check your API key and connection.');
     final movies = <Show>[], series = <Show>[], people = <String>[];
     for (final r in ((j['results'] as List?) ?? const []).whereType<Map>()) {
       switch (r['media_type']) {
@@ -295,14 +295,34 @@ class Tmdb extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Why the last request failed, in words a person can act on. Null after a success.
+  String? lastProblem;
+
   Future<Map<String, dynamic>?> _get(String path, [Map<String, String> params = const {}]) async {
     final q = {...params, if (_isV3) 'api_key': _key};
     final uri = Uri.parse('$_api$path').replace(queryParameters: q.isEmpty ? null : q);
-    final res = await _client.get(uri, headers: _headers).timeout(const Duration(seconds: 12));
+    final http.Response res;
+    try {
+      res = await _client.get(uri, headers: _headers).timeout(const Duration(seconds: 12));
+    } on TimeoutException {
+      lastProblem = 'TMDB did not answer in time. Some mobile networks block TMDB. Try Wi-Fi, another network, or set Private DNS to dns.google.';
+      debugPrint('TMDB: $path timed out');
+      return null;
+    } catch (e) {
+      lastProblem = 'Could not reach TMDB. Check your connection. Some mobile networks block TMDB; try Wi-Fi, another network, or set Private DNS to dns.google.';
+      debugPrint('TMDB: $path failed: $e');
+      return null;
+    }
     if (res.statusCode != 200) {
+      lastProblem = switch (res.statusCode) {
+        401 => 'TMDB rejected the API key. Check the key in tmdb.json.',
+        429 => 'TMDB is rate limiting this app. Try again in a moment.',
+        final n => 'TMDB answered with error $n.',
+      };
       debugPrint('TMDB: $path answered ${res.statusCode}${res.statusCode == 401 ? ' (check your API key)' : ''}');
       return null;
     }
+    lastProblem = null;
     final body = jsonDecode(res.body);
     return body is Map<String, dynamic> ? body : null;
   }

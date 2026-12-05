@@ -200,7 +200,12 @@ class _SectionViewState extends State<_SectionView> {
                       children: [
                         Ic(I.alert, size: 20, color: c.sub),
                         const SizedBox(width: 10),
-                        Expanded(child: Text('Could not load this list.', style: ts(14, color: c.sub))),
+                        Expanded(
+                          child: Text(
+                            snap.error is TmdbException ? (snap.error as TmdbException).message : 'Could not load this list.',
+                            style: ts(13, color: c.sub, height: 1.35),
+                          ),
+                        ),
                         Text('Try again', style: ts(14, w: FontWeight.w600, color: c.accentInk)),
                       ],
                     ),

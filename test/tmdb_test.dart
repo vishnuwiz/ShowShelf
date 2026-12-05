@@ -196,4 +196,17 @@ void main() {
     final t = Tmdb(key: 'abc123', client: MockClient((_) async => http.Response('no', 401)));
     expect(() => t.search('x'), throwsA(isA<TmdbException>()));
   });
+
+  test('a failed list says why: bad key, or TMDB unreachable', () async {
+    final bad = Tmdb(key: 'abc123', client: MockClient((_) async => http.Response('nope', 401)));
+    await expectLater(
+      bad.list('/movie/popular', movie: true),
+      throwsA(isA<TmdbException>().having((e) => e.message, 'message', contains('rejected the API key'))),
+    );
+    final offline = Tmdb(key: 'abc123', client: MockClient((_) async => throw http.ClientException('no route')));
+    await expectLater(
+      offline.list('/movie/popular', movie: true),
+      throwsA(isA<TmdbException>().having((e) => e.message, 'message', contains('Could not reach TMDB'))),
+    );
+  });
 }
