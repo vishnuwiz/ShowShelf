@@ -5,9 +5,11 @@ import 'package:showshelf/haptics.dart';
 import 'package:showshelf/main.dart';
 import 'package:showshelf/profile.dart';
 import 'package:showshelf/state.dart';
+import 'package:showshelf/theme.dart';
 import 'package:showshelf/tmdb.dart';
 import 'package:showshelf/ui/confetti.dart';
 import 'package:showshelf/ui/kit.dart';
+import 'package:showshelf/ui/reel.dart';
 
 import 'fakes.dart';
 
@@ -271,5 +273,74 @@ void main() {
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
     expect(s.dark, isFalse);
+  });
+
+  testWidgets('home offers random picks the person has not met, and shuffle draws again', (tester) async {
+    final s = await boot(tester);
+    await tester.scrollUntilVisible(find.text('Zeta Pick'), 200, scrollable: mainScroll());
+    expect(find.text('Random picks'), findsOneWidget);
+    expect(find.text('Zeta Pick'), findsOneWidget);
+    expect(find.text('Eta Pick'), findsOneWidget);
+    expect(find.text('Posterless Pick'), findsNothing);
+
+    s.setStatus('m600', 'plan'); // on the shelf now, so no longer new to them
+    await tester.pumpAndSettle();
+    expect(find.text('Zeta Pick'), findsNothing);
+    expect(find.text('Eta Pick'), findsOneWidget);
+
+    await tester.tap(find.text('Shuffle'));
+    await tester.pumpAndSettle();
+    expect(Tmdb.instance.picks, isNotEmpty);
+    expect(Tmdb.instance.picksLoading, isFalse);
+  });
+
+  testWidgets('random picks that fail show the reason and a way to try again', (tester) async {
+    await boot(tester, tmdb: fakeTmdb(picksFail: true));
+    await tester.scrollUntilVisible(find.text('Random picks'), 200, scrollable: mainScroll());
+    expect(find.text('TMDB answered with error 503.'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
+  testWidgets('without a TMDB key home has no random picks row', (tester) async {
+    await boot(tester, tmdb: Tmdb(key: ''));
+    expect(find.text('Random picks'), findsNothing);
+  });
+
+  testWidgets('calendar shows films and series coming out, and My shelf narrows it down', (tester) async {
+    await boot(
+      tester,
+      tmdb: fakeTmdb(
+        comingFilms: [movieJson(500, 'Omega Film', date: isoDate(today), poster: '/o.jpg')],
+        comingSeries: [tvJson(501, 'Sigma Show', date: isoDate(today), poster: '/s.jpg')],
+      ),
+    );
+    await tapTab(tester, 'Calendar');
+    expect(find.text('Omega Film'), findsOneWidget);
+    expect(find.text('Sigma Show'), findsOneWidget);
+    expect(find.text('Movie'), findsOneWidget);
+    expect(find.text('New series'), findsOneWidget);
+
+    await tester.tap(find.text('My shelf'));
+    await tester.pumpAndSettle();
+    expect(find.text('Omega Film'), findsNothing);
+    expect(find.text('Nothing releases on this day'), findsOneWidget);
+
+    await tester.tap(find.text('All releases'));
+    await tester.pumpAndSettle();
+    expect(find.text('Omega Film'), findsOneWidget);
+  });
+
+  testWidgets('the reel spins while loading and stands still with reduced motion', (tester) async {
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Theme(data: ThemeData(extensions: [Ss.dark]), child: const Column(children: [ReelSpinner(), FilmStrip()])),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(); // would time out if the reel kept turning
+    expect(find.byType(ReelSpinner), findsOneWidget);
   });
 }

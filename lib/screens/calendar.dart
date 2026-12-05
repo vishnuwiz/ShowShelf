@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data.dart';
@@ -6,6 +8,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../tmdb.dart';
 import '../ui/kit.dart';
+import '../ui/reel.dart';
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -17,6 +20,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
   int offset = 0; // months from the current one, -2..3
   bool forward = true;
   DateTime day = today;
+  bool onlyShelf = false; // false: everything coming out, true: only titles on the shelf
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(Tmdb.instance.loadCatalogue()));
+  }
 
   void _move(int dir) {
     final o = offset + dir;
@@ -38,16 +48,37 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final first = DateTime(today.year, today.month + offset, 1);
     final dim = DateUtils.getDaysInMonth(first.year, first.month);
     final lead = first.weekday - 1; // Monday start
-    final releases = Tmdb.instance.upcoming.where((r) => remoteShows.containsKey(r.id)).toList();
-    final loading = s.loading || Tmdb.instance.upcomingLoading;
+    final tmdb = Tmdb.instance;
+    final mine = tmdb.upcoming.where((r) => remoteShows.containsKey(r.id)).toList();
+    final releases = onlyShelf ? mine : [...mine, for (final r in tmdb.catalogue) if (remoteShows.containsKey(r.id) && !mine.any((m) => m.id == r.id)) r];
+    final loading = s.loading || tmdb.upcomingLoading || (!onlyShelf && tmdb.catalogueLoading);
+    final failed = !onlyShelf && tmdb.catalogueError != null && releases.isEmpty;
     bool hasRelease(DateTime d) => releases.any((r) => DateUtils.isSameDay(r.d, d));
     final items = releases.where((r) => DateUtils.isSameDay(r.d, day)).toList();
 
     return ListView(
       padding: EdgeInsets.only(top: top + 20, bottom: 32),
       children: [
-        px(const H1('Calendar')),
+        px(
+          Row(
+            children: [
+              const Expanded(child: H1('Calendar')),
+              ReelSpinner(spinning: loading && !s.loading, size: 26),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        px(const FilmStrip()),
         const SizedBox(height: 14),
+        px(
+          Segmented(
+            labels: const ['All releases', 'My shelf'],
+            index: onlyShelf ? 1 : 0,
+            radius: 14,
+            onTap: (i) => setState(() => onlyShelf = i == 1),
+          ),
+        ),
+        const SizedBox(height: 16),
         px(
           Row(
             children: [
@@ -107,6 +138,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
         H2(DateUtils.isSameDay(day, today) ? 'Today' : fmtDay(day), top: 22),
         if (loading)
           for (var i = 0; i < 2; i++) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 10), child: Shimmer(width: null, height: 68, radius: 18))
+        else if (failed && items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(32, 24, 32, 0),
+            child: Column(
+              children: [
+                Text(
+                  tmdb.catalogueError!,
+                  textAlign: TextAlign.center,
+                  style: ts(14, color: c.sub, height: 1.4),
+                ),
+                const SizedBox(height: 14),
+                SsButton(label: 'Try again', onTap: () => unawaited(tmdb.loadCatalogue(retry: true))),
+              ],
+            ),
+          )
         else if (items.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
@@ -123,7 +169,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 280),
                   child: Text(
-                    s.status.isEmpty ? 'Add series and films to your shelf to see their release dates here.' : 'Days with a dot have new episodes or films from your shelf.',
+                    !tmdb.enabled
+                        ? 'The catalogue is not connected, so there are no release dates to show.'
+                        : onlyShelf && s.status.isEmpty
+                        ? 'Add series and films to your shelf to see their release dates here.'
+                        : 'Days with a dot have new episodes, premieres or films coming out.',
                     textAlign: TextAlign.center,
                     style: ts(14, color: c.sub, height: 1.4),
                   ),

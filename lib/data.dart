@@ -103,7 +103,7 @@ final remoteShows = <String, Show>{};
 
 Show byId(String id) => remoteShows[id]!;
 
-enum RelType { ep, season, movie }
+enum RelType { ep, season, movie, series }
 
 class Release {
   const Release(this.d, this.id, this.label, this.type);
@@ -114,6 +114,7 @@ class Release {
   String get kindLabel => switch (type) {
     RelType.movie => 'Movie',
     RelType.season => 'New season',
+    RelType.series => 'New series',
     RelType.ep => 'New episode',
   };
 }
