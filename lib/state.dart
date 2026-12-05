@@ -1,22 +1,30 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import 'cloud_store.dart';
 import 'data.dart';
+import 'profile.dart';
+import 'tmdb.dart';
 
-/// Whole-app state. One ChangeNotifier is enough for a demo of this size.
+/// Whole-app state for one signed-in person: their profile and their library,
+/// both kept in their own Firestore document. One ChangeNotifier is enough at
+/// this size. Nothing here is seeded; a new person starts empty.
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
-  AppState({bool loadHome = true, this.cloud}) {
-    if (loadHome) {
-      _later(const Duration(milliseconds: 1100), () => homeLoading = false);
-    } else {
-      homeLoading = false;
-    }
-  }
+  AppState({this.cloud}) : restored = cloud == null;
 
-  /// Online copy of the library. Null means the app runs on this device only.
+  /// Online copy of this person's data. Null means the app runs on this device only (tests).
   final CloudStore? cloud;
+
+  /// False until the saved profile and library have loaded. Screens show skeletons meanwhile.
+  bool restored;
+
+  /// Set when the saved data could not be read. The app must not offer to create a
+  /// profile then, or it could overwrite one that exists.
+  String? loadError;
+
+  UserProfile? profile;
 
   bool dark = true;
   int tab = 0; // 0 home, 1 discover, 2 library, 3 calendar, 4 profile
@@ -26,18 +34,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   String libTab = 'all';
   bool libGrid = true;
   String libSort = 'recent';
-  bool newUser = false;
 
-  final Set<String> watched = seedWatched();
-  final Map<String, String> status = Map.of(seedStatus);
-  final Map<String, int> ratings = {'blade': 4, 'interstellar': 5, 'nomadland': 4, 'severance': 4, 'fleabag': 4, 'spyxfamily': 5};
-  final Set<String> reminders = {'2026-11-22fleabag'};
-  List<String> recents = ['Spy x Family', 'Interstellar', 'Nomadland'];
+  final Set<String> watched = {};
+  final Map<String, String> status = {};
+  final Map<String, int> ratings = {};
+  final Set<String> reminders = {};
+  final Map<String, int> touched = {}; // title id -> last change, ms since epoch
+  final Map<String, int> activity = {}; // 'yyyy-MM' -> minutes watched
+  List<String> recents = [];
 
   // Home "continue watching"
-  bool homeLoading = true;
   bool marking = false;
-  double pos = .55; // playback position of the current episode, 0..1
 
   // Overlays
   String toast = '';
@@ -75,26 +82,47 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   // ---- cloud sync ----
 
-  /// Loads the saved library, then keeps it saved. A user with nothing saved
-  /// yet uploads what is on screen.
+  /// Loads the saved profile and library, then keeps the library saved.
   Future<void> restore() async {
     final c = cloud;
     if (c == null) return;
-    WidgetsBinding.instance.addObserver(this);
-    _observing = true;
+    if (!_observing) {
+      WidgetsBinding.instance.addObserver(this);
+      _observing = true;
+    }
+    if (loadError != null) _set(() => loadError = null);
     try {
       final saved = await c.load();
       if (_disposed) return;
-      if (saved == null) {
-        _dirty = true;
-      } else {
-        _set(() => applyCloud(saved));
-      }
+      _set(() {
+        if (saved != null) {
+          applyCloud(saved);
+          profile = UserProfile.tryParse(saved['profile']);
+        }
+        restored = true;
+      });
     } catch (e) {
-      debugPrint('ShowShelf: could not load saved library: $e');
+      debugPrint('ShowShelf: could not load saved data: $e');
+      if (_disposed) return;
+      _set(() => loadError = 'We could not load your shelf. Check your connection and try again.');
+      return;
     }
     _ready = true;
     if (_dirty) _changed();
+    // Release dates move; ask TMDB again about the titles this person tracks.
+    final tracked = [for (final id in status.keys) ?findShow(id)];
+    if (tracked.isNotEmpty) {
+      unawaited(Tmdb.instance.refresh(tracked).then((_) {
+        if (!_disposed) notifyListeners();
+      }));
+    }
+  }
+
+  /// Creates or updates the profile. Throws if it could not be saved.
+  Future<void> saveProfile(UserProfile p) async {
+    await cloud?.saveProfile(p.toJson());
+    if (_disposed) return;
+    _set(() => profile = p);
   }
 
   /// Call after every change worth keeping. Saves once, shortly after the
@@ -110,7 +138,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// Saves right now if there is anything unsaved.
   Future<void> flush() async {
     final c = cloud;
-    if (c == null || !_dirty) return;
+    if (c == null || !_dirty || !_ready) return;
     _saveTimer?.cancel();
     _dirty = false;
     try {
@@ -126,7 +154,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) unawaited(flush());
   }
 
-  /// The document that is stored online.
+  /// The library fields stored online (the profile is stored separately).
   Map<String, dynamic> toCloud() {
     final byShow = <String, List<String>>{};
     for (final k in watched) {
@@ -134,8 +162,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       final split = k.lastIndexOf('-', last - 1);
       byShow.putIfAbsent(k.substring(0, split), () => []).add(k.substring(split + 1));
     }
+    bool kept(String id) => status.containsKey(id) || ratings.containsKey(id) || byShow.containsKey(id);
     return {
-      'v': 1,
+      'v': 2,
       'dark': dark,
       'status': Map<String, String>.of(status),
       'ratings': Map<String, int>.of(ratings),
@@ -144,10 +173,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       },
       'reminders': (reminders.toList()..sort()),
       'recents': List<String>.of(recents),
-      // Searched titles in the library, so they can be shown again after a restart.
+      'touched': Map<String, int>.of(touched),
+      'activity': Map<String, int>.of(activity),
+      // The titles themselves, so the library can be shown again without asking TMDB.
       'shows': {
         for (final t in remoteShows.values)
-          if (t.detailed && (status.containsKey(t.id) || ratings.containsKey(t.id) || watched.any((k) => k.startsWith('${t.id}-')))) t.id: t.toJson(),
+          if (t.detailed && kept(t.id)) t.id: t.toJson(),
       },
     };
   }
@@ -157,8 +188,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     Map<String, dynamic> map(Object? o) => o is Map ? Map<String, dynamic>.from(o) : <String, dynamic>{};
     List<String> list(Object? o, List<String> fallback) => o is List ? List<String>.from(o) : fallback;
 
-    // A library saved before the real catalogue was added may hold ids of titles that no longer
-    // exist (the old fictional ones). Skip those so they do not inflate counts or linger unseen.
     for (final e in map(d['shows']).entries) {
       try {
         remoteShows[e.key] = Show.fromJson(Map<String, dynamic>.from(e.value as Map));
@@ -166,7 +195,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         debugPrint('ShowShelf: skipped saved title ${e.key}: $err');
       }
     }
-    final known = {for (final t in titles) t.id, ...remoteShows.keys};
+    // Only titles that can be shown, so counts never include something invisible.
+    final known = remoteShows.keys.toSet();
 
     dark = d['dark'] as bool? ?? dark;
     status
@@ -182,6 +212,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         watched.add('${e.key}-$r');
       }
     }
+    touched
+      ..clear()
+      ..addAll({for (final e in map(d['touched']).entries) if (e.value is num) e.key: (e.value as num).toInt()});
+    activity
+      ..clear()
+      ..addAll({for (final e in map(d['activity']).entries) if (e.value is num) e.key: (e.value as num).toInt()});
     reminders
       ..clear()
       ..addAll(list(d['reminders'], const []));
@@ -210,6 +246,39 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
+  /// Titles in the library (with [st] as status, if given), most recently touched first.
+  List<Show> libraryShows([String? st]) {
+    final out = [
+      for (final e in status.entries)
+        if ((st == null || e.value == st) && findShow(e.key) != null) findShow(e.key)!,
+    ];
+    out.sort((a, b) => (touched[b.id] ?? 0).compareTo(touched[a.id] ?? 0));
+    return out;
+  }
+
+  int count(String st) => status.entries.where((e) => e.value == st && findShow(e.key) != null).length;
+
+  /// The series to continue: the one being watched that was touched last and still has an episode left.
+  Show? get continueShow {
+    for (final t in libraryShows('watching')) {
+      if (!t.isMovie && t.seasons.isNotEmpty && nextEp(t) != null) return t;
+    }
+    return null;
+  }
+
+  /// Minutes watched per 'yyyy-MM'.
+  int minutesIn(String month) => activity[month] ?? 0;
+
+  static String monthKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
+
+  void _touch(String id) => touched[id] = DateTime.now().millisecondsSinceEpoch;
+
+  void _bump(int minutes) {
+    if (minutes == 0) return;
+    final k = monthKey(DateTime.now());
+    activity[k] = math.max(0, (activity[k] ?? 0) + minutes);
+  }
+
   // ---- actions ----
   void setDark(bool v) {
     _set(() => dark = v);
@@ -230,7 +299,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void setLibTab(String v) => _set(() => libTab = v);
   void toggleLibView() => _set(() => libGrid = !libGrid);
   void cycleSort() => _set(() => libSort = const {'recent': 'title', 'title': 'rating', 'rating': 'recent'}[libSort]!);
-  void toggleNewUser() => _set(() => newUser = !newUser);
 
   void showToast(String msg) {
     _toastTimer?.cancel();
@@ -248,40 +316,49 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _celebrateTimer = Timer(const Duration(milliseconds: 2300), () => _set(() => celebrate = ''));
   }
 
+  int _minutes(Show t, int s, int e) => Tmdb.instance.minutesOf(t, s, e) ?? 0;
+
   /// Home card: show the success state, then advance to the next episode.
   void markHome() {
-    final t = byId('severance');
-    final nx = nextEp(t);
-    if (nx == null || marking) return;
+    final t = continueShow;
+    if (t == null || marking) return;
+    final nx = nextEp(t)!;
     _set(() => marking = true);
     _later(const Duration(milliseconds: 1200), () {
-      watched.add(epKey('severance', nx.s, nx.e));
+      watched.add(epKey(t.id, nx.s, nx.e));
+      _bump(_minutes(t, nx.s, nx.e));
+      _touch(t.id);
       _changed();
       marking = false;
-      pos = 0;
-      _checkSeasonDone('severance', nx.s);
+      _checkSeasonDone(t.id, nx.s);
     });
   }
 
   void toggleEp(String id, int s, int e) {
     _set(() {
       final k = epKey(id, s, e);
+      final t = byId(id);
       if (!watched.remove(k)) {
         watched.add(k);
+        _bump(_minutes(t, s, e));
+        status.putIfAbsent(id, () => 'watching');
         _checkSeasonDone(id, s);
+      } else {
+        _bump(-_minutes(t, s, e));
       }
-      if (id == 'severance') pos = 0;
+      _touch(id);
     });
     _changed();
   }
 
   void markSeason(String id, int s) {
     _set(() {
-      for (var e = 1; e <= byId(id).seasons[s - 1]; e++) {
-        watched.add(epKey(id, s, e));
+      final t = byId(id);
+      for (var e = 1; e <= t.seasons[s - 1]; e++) {
+        if (watched.add(epKey(id, s, e))) _bump(_minutes(t, s, e));
       }
       status.putIfAbsent(id, () => 'watching');
-      if (id == 'severance') pos = 0;
+      _touch(id);
       _checkSeasonDone(id, s);
     });
     _changed();
@@ -289,24 +366,38 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void setStatus(String id, String v) {
     _set(() {
-      if (status[id] == v) {
+      final t = findShow(id);
+      final was = status[id];
+      if (was == v) {
         status.remove(id);
       } else {
         status[id] = v;
       }
+      // A finished movie counts toward watch time; undoing it takes it back.
+      if (t != null && t.isMovie) {
+        if (status[id] == 'completed' && was != 'completed') _bump(t.run);
+        if (was == 'completed' && status[id] != 'completed') _bump(-t.run);
+      }
+      _touch(id);
     });
     _changed();
   }
 
   void toggleWatchlist(String id) {
     final adding = status[id] != 'plan';
-    _set(() => adding ? status[id] = 'plan' : status.remove(id));
+    _set(() {
+      adding ? status[id] = 'plan' : status.remove(id);
+      _touch(id);
+    });
     _changed();
     showToast(adding ? 'Added to watchlist' : 'Removed from watchlist');
   }
 
   void setRating(String id, int n) {
-    _set(() => ratings[id] == n ? ratings.remove(id) : ratings[id] = n);
+    _set(() {
+      ratings[id] == n ? ratings.remove(id) : ratings[id] = n;
+      _touch(id);
+    });
     _changed();
   }
 

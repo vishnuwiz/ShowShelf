@@ -8,6 +8,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../tmdb.dart';
 import '../ui/kit.dart';
+import '../ui/states.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, this.initial = ''});
@@ -19,7 +20,7 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   late final _q = TextEditingController(text: widget.initial);
 
-  static const _trending = ['Frieren', 'Severance', 'Sci-Fi', 'Interstellar', 'Thriller'];
+  Future<List<Show>>? _trend; // this week's trending titles, shown before anything is typed
 
   Timer? _debounce;
   int _seq = 0;
@@ -31,6 +32,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void initState() {
     super.initState();
+    if (Tmdb.instance.enabled) _trend = Tmdb.instance.trending();
     _q.addListener(() {
       setState(() {});
       _schedule();
@@ -93,18 +95,12 @@ class _SearchScreenState extends State<SearchScreen> {
     final top = MediaQuery.paddingOf(context).top;
     final q = _q.text.trim().toLowerCase();
 
-    // With a TMDB key the results are real titles from TMDB; without one, the built-in catalogue.
     final live = Tmdb.instance.enabled;
     final rem = live ? _remote : null;
-    bool hit(Show t) => t.title.toLowerCase().contains(q) || t.genre.toLowerCase().contains(q);
-    final movies = q.isEmpty ? <Show>[] : (live ? (rem?.movies ?? <Show>[]) : titles.where((t) => t.isMovie && hit(t)).toList());
-    final tv = q.isEmpty ? <Show>[] : (live ? (rem?.series ?? <Show>[]) : titles.where((t) => !t.isMovie && hit(t)).toList());
-    final ppl = q.isEmpty
-        ? <String>[]
-        : (live ? (rem?.people ?? <String>[]) : people.values.where((n) => n.toLowerCase().contains(q)).toList());
-    final sugg = q.isEmpty
-        ? <Show>[]
-        : (live ? [...movies, ...tv].take(3).toList() : titles.where((t) => t.title.toLowerCase().startsWith(q)).take(3).toList());
+    final movies = q.isEmpty ? <Show>[] : (rem?.movies ?? <Show>[]);
+    final tv = q.isEmpty ? <Show>[] : (rem?.series ?? <Show>[]);
+    final ppl = q.isEmpty ? <String>[] : (rem?.people ?? <String>[]);
+    final sugg = q.isEmpty ? <Show>[] : [...movies, ...tv].take(3).toList();
     final settled = !live || (!_loading && _error == null && rem != null && _remoteFor == _q.text.trim());
 
     Widget results(List<Show> list, bool showKind) => Entrance(
@@ -160,107 +156,129 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
         if (q.isEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text('Recent searches', style: ts(17, w: FontWeight.w600)),
+          if (s.recents.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text('Recent searches', style: ts(17, w: FontWeight.w600)),
+                    ),
                   ),
-                ),
-                Tap(
-                  press: false,
-                  onTap: s.clearRecents,
-                  child: SizedBox(
-                    height: 44,
-                    child: Center(
-                      child: Text(
-                        'Clear all',
-                        style: ts(14, w: FontWeight.w600, color: c.accentInk),
+                  Tap(
+                    press: false,
+                    onTap: s.clearRecents,
+                    child: SizedBox(
+                      height: 44,
+                      child: Center(
+                        child: Text(
+                          'Clear all',
+                          style: ts(14, w: FontWeight.w600, color: c.accentInk),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          px(
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final r in s.recents)
-                  Container(
-                    height: 44,
-                    decoration: cardDeco(c, 22),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+            px(
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final r in s.recents)
+                    Container(
+                      height: 44,
+                      decoration: cardDeco(c, 22),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Tap(
+                            press: false,
+                            onTap: () => _use(r),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
+                              child: Center(
+                                child: Text(r, style: ts(14, w: FontWeight.w500)),
+                              ),
+                            ),
+                          ),
+                          Tap(
+                            label: 'Remove $r',
+                            onTap: () => s.removeRecent(r),
+                            child: SizedBox(
+                              width: 40,
+                              height: 44,
+                              child: Center(child: Ic(I.x, size: 16, stroke: 2, color: c.sub)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          if (!live)
+            const EmptyState(
+              icon: I.search,
+              title: 'Search is not connected',
+              message: 'Search looks up movies, series and people on TMDB. Run the app with --dart-define-from-file=tmdb.json to turn it on.',
+            )
+          else ...[
+            const H2('Trending this week', top: 24, bottom: 8),
+            FutureBuilder<List<Show>>(
+              future: _trend,
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) return const TitleRowSkeleton();
+                final list = (snap.data ?? const <Show>[]).take(8).toList();
+                if (snap.hasError || list.isEmpty) {
+                  return px(Text('Could not load trending titles. Type above to search.', style: ts(14, color: c.sub, height: 1.4)));
+                }
+                return Column(
+                  children: [
+                    for (final (i, t) in list.indexed)
+                      px(
                         Tap(
                           press: false,
-                          onTap: () => _use(r),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
-                            child: Center(
-                              child: Text(r, style: ts(14, w: FontWeight.w500)),
+                          onTap: () => _use(t.title),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            decoration: BoxDecoration(
+                              border: Border(bottom: BorderSide(color: c.line)),
+                            ),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 20,
+                                  child: Text(
+                                    '${i + 1}',
+                                    style: ts(15, w: FontWeight.w700, color: c.accentInk),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(15, w: FontWeight.w500)),
+                                ),
+                                Ic(I.trend, size: 18, color: c.sub),
+                              ],
                             ),
                           ),
                         ),
-                        Tap(
-                          label: 'Remove $r',
-                          onTap: () => s.removeRecent(r),
-                          child: SizedBox(
-                            width: 40,
-                            height: 44,
-                            child: Center(child: Ic(I.x, size: 16, stroke: 2, color: c.sub)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const H2('Trending searches', top: 24, bottom: 8),
-          for (final (i, r) in _trending.indexed)
-            px(
-              Tap(
-                press: false,
-                onTap: () => _use(r),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: c.line)),
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 20,
-                        child: Text(
-                          '${i + 1}',
-                          style: ts(15, w: FontWeight.w700, color: c.accentInk),
-                        ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(r, style: ts(15, w: FontWeight.w500)),
-                      ),
-                      Ic(I.trend, size: 18, color: c.sub),
-                    ],
-                  ),
-                ),
-              ),
+                  ],
+                );
+              },
             ),
+          ],
         ] else ...[
           if (!live)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-              child: Text(
-                'Searching the built-in titles. Run with --dart-define-from-file=tmdb.json to search all of TMDB.',
-                style: ts(12, height: 1.5, color: c.sub),
-              ),
+            const EmptyState(
+              icon: I.search,
+              title: 'Search is not connected',
+              message: 'Search looks up movies, series and people on TMDB. Run the app with --dart-define-from-file=tmdb.json to turn it on.',
             ),
           if (sugg.isNotEmpty) ...[
             const SizedBox(height: 18),
@@ -286,7 +304,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           Text(name, style: ts(15, w: FontWeight.w600)),
                           const SizedBox(height: 2),
                           Text(
-                            live ? 'Cast and crew' : 'Actor · ${titles.where((t) => t.cast.any((id) => people[id] == name)).length} titles',
+                            'Cast and crew',
                             style: ts(13, color: c.sub),
                           ),
                         ],
@@ -306,7 +324,7 @@ class _SearchScreenState extends State<SearchScreen> {
               padding: const EdgeInsets.fromLTRB(20, 40, 20, 0),
               child: Text(_error!, textAlign: TextAlign.center, style: ts(14, height: 1.5, color: c.sub)),
             ),
-          if (movies.isEmpty && tv.isEmpty && ppl.isEmpty && settled)
+          if (movies.isEmpty && tv.isEmpty && ppl.isEmpty && settled && live)
             Padding(
               padding: const EdgeInsets.only(top: 56),
               child: Column(

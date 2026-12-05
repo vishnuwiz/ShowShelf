@@ -6,6 +6,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../tmdb.dart';
 import '../ui/art.dart';
+import '../ui/avatars.dart';
 import '../ui/brand_mark.dart';
 import '../ui/kit.dart';
 
@@ -22,16 +23,12 @@ class HomeScreen extends StatelessWidget {
     final s = AppScope.of(context);
     final c = Ss.of(context);
     final top = MediaQuery.paddingOf(context).top;
+    final p = s.profile;
 
-    final upNext = releases.where((r) => !r.d.isBefore(today) && r.type != RelType.movie).take(3);
-
-    // Library totals: demo base counts plus whatever changed this session.
-    int delta(String st) => s.status.values.where((v) => v == st).length - seedStatus.values.where((v) => v == st).length;
-    final libStats = [
-      ('Watching', 7 + delta('watching'), 'watching'),
-      ('Completed', 142 + delta('completed'), 'completed'),
-      ('Watchlist', 23 + delta('plan'), 'plan'),
-    ];
+    final tracked = s.libraryShows().where((t) => s.status[t.id] != 'dropped' && s.status[t.id] != 'completed');
+    final upNext = releasesOf(tracked).where((r) => !r.d.isBefore(today)).take(3).toList();
+    final libStats = [('Watching', s.count('watching'), 'watching'), ('Completed', s.count('completed'), 'completed'), ('Watchlist', s.count('plan'), 'plan')];
+    final recent = s.libraryShows('completed').take(8).toList();
 
     return ListView(
       padding: EdgeInsets.only(top: top + 16, bottom: 32),
@@ -64,20 +61,13 @@ class HomeScreen extends StatelessWidget {
               ),
               IconBtn(I.search, label: 'Search', onTap: () => openSearch(context)),
               const SizedBox(width: 8),
-              IconBtn(I.bell, label: 'Notifications, 2 new', badge: true, onTap: () => s.showToast('2 episodes aired today')),
-              const SizedBox(width: 8),
               Tap(
                 label: 'Open profile',
                 onTap: () => s.setTab(4),
-                child: Container(
+                child: SizedBox(
                   width: 44,
                   height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: hsl(262, 40, 38)),
-                  child: Text(
-                    'M',
-                    style: ts(16, w: FontWeight.w700, color: Colors.white),
-                  ),
+                  child: Center(child: AvatarOrInitial(avatar: p?.avatar, name: p?.displayName ?? '', size: 40)),
                 ),
               ),
             ],
@@ -86,9 +76,9 @@ class HomeScreen extends StatelessWidget {
         const SizedBox(height: 22),
         px(Text(_greeting, style: ts(14, color: c.sub))),
         const SizedBox(height: 2),
-        px(const H1('Welcome back, Maya', size: 28)),
+        px(H1(p == null ? 'Welcome back' : 'Welcome back, ${p.displayName}', size: 28)),
         const H2('Continue watching', bottom: 12),
-        px(s.homeLoading ? const Shimmer(width: null, height: 280, radius: 24) : const _ContinueCard()),
+        px(s.restored ? const _ContinueCard() : const Shimmer(width: null, height: 280, radius: 24)),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
           child: Row(
@@ -115,7 +105,16 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
         ),
-        for (final r in upNext) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: _UpNextRow(r)),
+        if (upNext.isEmpty)
+          px(
+            _Note(
+              icon: I.calendar,
+              title: 'No upcoming releases',
+              body: s.status.isEmpty ? 'Add series and movies to your shelf and their release dates appear here.' : 'None of the titles on your shelf have a new release date yet.',
+            ),
+          )
+        else
+          for (final r in upNext) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: _UpNextRow(r)),
         const H2('Your library', top: 18),
         px(
           TweenAnimationBuilder<double>(
@@ -153,27 +152,59 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         const H2('Recently watched', top: 28),
-        HRow(
-          children: [
-            for (final id in ['blade', 'interstellar', 'nomadland', 'fleabag'])
-              s.homeLoading
-                  ? const Shimmer(width: 112, height: 168)
-                  : PosterCard(
-                      byId(id),
-                      width: 112,
-                      pop: true,
-                      onTap: () => openTitle(context, id),
-                      caption: '${s.ratings[id] ?? '–'} · ${byId(id).year}',
-                      star: c.sub,
-                    ),
-          ],
-        ),
+        if (recent.isEmpty)
+          px(const _Note(icon: I.check, title: 'Nothing finished yet', body: 'Titles you mark as completed will show up here.'))
+        else
+          HRow(
+            children: [
+              for (final t in recent)
+                PosterCard(
+                  t,
+                  width: 112,
+                  pop: true,
+                  onTap: () => openTitle(context, t.id),
+                  caption: '${s.ratings[t.id] ?? '–'} · ${t.year}',
+                  star: c.sub,
+                ),
+            ],
+          ),
       ],
     );
   }
 }
 
-/// Rebuilds when TMDB delivers the backdrop or episode details.
+/// A quiet card for a section with nothing in it yet.
+class _Note extends StatelessWidget {
+  const _Note({required this.icon, required this.title, required this.body});
+  final String icon, title, body;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: cardDeco(c, 18),
+      child: Row(
+        children: [
+          Ic(icon, size: 24, color: c.accentInk),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: ts(15, w: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(body, style: ts(13, color: c.sub, height: 1.4)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Rebuilds when TMDB delivers episode details.
 class _ContinueCard extends StatelessWidget {
   const _ContinueCard();
 
@@ -188,41 +219,45 @@ class _ContinueCardBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final c = Ss.of(context);
-    final t = byId('severance');
-    final nx = s.nextEp(t);
+    final t = s.continueShow;
 
-    if (nx == null) {
+    if (t == null) {
       return Entrance(
         fx: Fx.pop,
         child: Container(
-          height: 180,
           padding: const EdgeInsets.all(20),
           decoration: cardDeco(c, 24),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
                 width: 48,
                 height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: c.accent),
-                child: const DrawCheck(size: 24, color: Color(0xFF101114)),
+                child: Ic(I.library, size: 24, color: c.onAccent),
               ),
               const SizedBox(height: 12),
-              Text('All caught up on Severance', style: ts(17, w: FontWeight.w600)),
+              Text(s.status.isEmpty ? 'Your shelf is empty' : 'Nothing in progress', style: ts(17, w: FontWeight.w600)),
               const SizedBox(height: 4),
-              Text('New episodes land on 3 December.', style: ts(14, color: c.sub)),
+              Text(
+                s.status.isEmpty ? 'Find a series you like and mark its episodes as you watch.' : 'Start a series and your next episode shows up here.',
+                textAlign: TextAlign.center,
+                style: ts(14, color: c.sub, height: 1.4),
+              ),
+              const SizedBox(height: 16),
+              SsButton(label: 'Discover something', onTap: () => s.setTab(1)),
             ],
           ),
         ),
       );
     }
 
+    final nx = s.nextEp(t)!;
     final done = s.watchedCount(t) + (s.marking ? 1 : 0);
-    final pct = done / t.totalEps;
+    final pct = (done / t.totalEps).clamp(0.0, 1.0);
     final mins = Tmdb.instance.minutesOf(t, nx.s, nx.e);
-    final backdrop = Tmdb.instance.backdropFor(t);
-    final posText = s.marking ? '$mins of $mins min' : (s.pos > 0 ? '${(s.pos * mins).round()} of $mins min' : 'Not started');
+    final backdrop = Tmdb.instance.backdropFor(t) ?? Tmdb.instance.posterFor(t);
+    final epName = Tmdb.instance.titleOf(t, nx.s, nx.e);
 
     return SizedBox(
       height: 280,
@@ -244,7 +279,7 @@ class _ContinueCardBody extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned(top: 14, right: 14, child: _Ring(pct)),
+            Positioned(top: 14, right: 14, child: _Ring(pct, t.title)),
             Positioned(
               left: 18,
               right: 18,
@@ -253,25 +288,27 @@ class _ContinueCardBody extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Entrance(
-                    key: ValueKey('${nx.s}-${nx.e}'),
+                    key: ValueKey('${t.id}-${nx.s}-${nx.e}'),
                     child: Tap(
-                      label: 'Open Severance, season ${nx.s} episode ${nx.e}',
-                      onTap: () => openTitle(context, 'severance'),
+                      label: 'Open ${t.title}, season ${nx.s} episode ${nx.e}',
+                      onTap: () => openTitle(context, t.id),
                       press: false,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Season ${nx.s} · Episode ${nx.e}',
+                            'Season ${nx.s} · Episode ${nx.e}${mins == null ? '' : ' · $mins min'}',
                             style: ts(12, w: FontWeight.w600, color: Colors.white.withValues(alpha: .8)),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             t.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: ts(24, w: FontWeight.w700, ls: -.02, height: 1.15, color: Colors.white),
                           ),
                           const SizedBox(height: 1),
-                          Text(Tmdb.instance.titleOf(t, nx.s, nx.e), style: ts(14, color: Colors.white.withValues(alpha: .85))),
+                          Text(epName, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(14, color: Colors.white.withValues(alpha: .85))),
                         ],
                       ),
                     ),
@@ -280,10 +317,10 @@ class _ContinueCardBody extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Bar(value: s.marking ? 1 : s.pos, height: 5, duration: 900, color: Ss.dark.accent, track: Colors.white.withValues(alpha: .25)),
+                        child: Bar(value: pct, height: 5, duration: 900, color: Ss.dark.accent, track: Colors.white.withValues(alpha: .25)),
                       ),
                       const SizedBox(width: 10),
-                      Text(posText, style: ts(12, color: Colors.white.withValues(alpha: .85), tab: true)),
+                      Text('$done of ${t.totalEps} episodes', style: ts(12, color: Colors.white.withValues(alpha: .85), tab: true)),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -335,12 +372,13 @@ class _ContinueCardBody extends StatelessWidget {
 
 /// Circular progress for the whole series.
 class _Ring extends StatelessWidget {
-  const _Ring(this.value);
+  const _Ring(this.value, this.title);
   final double value;
+  final String title;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: '${(value * 100).round()} percent of Severance watched',
+    label: '${(value * 100).round()} percent of $title watched',
     child: TweenAnimationBuilder<double>(
       tween: Tween(end: value),
       duration: ms(context, 900),
@@ -409,7 +447,7 @@ class _UpNextRow extends StatelessWidget {
     return TitleRow(
       t,
       line2: r.label,
-      line3: '${fmtDay(r.d)}, ${r.time}',
+      line3: fmtDay(r.d),
       onTap: () => openTitle(context, t.id),
       trailing: Tap(
         label: 'Remind me about ${t.title}, ${r.label}',

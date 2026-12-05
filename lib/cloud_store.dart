@@ -1,11 +1,15 @@
-/// Where one user's library lives online.
+/// Where one user's data lives online.
 ///
-/// The whole library is a single document, `users/{uid}`, so opening the app
-/// costs one read and every save costs one write.
+/// One document per person, `users/{uid}`. It holds the library (status,
+/// ratings, watched episodes, saved titles) and the profile, so opening the app
+/// costs one read.
 abstract class CloudStore {
   /// The saved document, or null when this user has nothing saved yet.
   Future<Map<String, dynamic>?> load();
 
-  /// Replaces the saved document.
+  /// Replaces the library fields of the saved document. Leaves the profile alone.
   Future<void> save(Map<String, dynamic> data);
+
+  /// Replaces the profile. Leaves the library alone.
+  Future<void> saveProfile(Map<String, dynamic> profile);
 }

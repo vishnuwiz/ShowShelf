@@ -45,16 +45,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final top = MediaQuery.paddingOf(context).top;
     final q = _q.text.trim().toLowerCase();
 
-    var items = s.newUser
-        ? <Show>[]
-        : catalogue
-              .where(
-                (t) =>
-                    s.status[t.id] != null &&
-                    (s.libTab == 'all' || s.status[t.id] == s.libTab) &&
-                    (q.isEmpty || t.title.toLowerCase().contains(q) || t.genre.toLowerCase().contains(q)),
-              )
-              .toList();
+    // Nothing on the shelf at all (a new person), as opposed to nothing matching the filter.
+    final shelfEmpty = s.status.isEmpty;
+    final items = s
+        .libraryShows()
+        .where(
+          (t) => (s.libTab == 'all' || s.status[t.id] == s.libTab) && (q.isEmpty || t.title.toLowerCase().contains(q) || t.genre.toLowerCase().contains(q)),
+        )
+        .toList();
     if (s.libSort == 'title') items.sort((a, b) => a.title.compareTo(b.title));
     if (s.libSort == 'rating') {
       items.sort((a, b) {
@@ -67,7 +65,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     String progText(Show t) => t.isMovie ? (s.status[t.id] == 'completed' ? 'Done' : '–') : '${s.watchedCount(t)}/${t.totalEps}';
 
     final sort = _sortLabel[s.libSort]!;
-    final key = ValueKey('${s.libTab}|${s.libSort}|${s.libGrid}|$q|${s.newUser}');
+    final key = ValueKey('${s.libTab}|${s.libSort}|${s.libGrid}|$q|$shelfEmpty');
 
     return ListView(
       padding: EdgeInsets.only(top: top + 20, bottom: 32),
@@ -109,9 +107,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
         if (items.isEmpty)
           _Empty(
-            newUser: s.newUser,
+            newUser: shelfEmpty,
             onAction: () {
-              if (s.newUser) {
+              if (shelfEmpty) {
                 s.setTab(1);
               } else {
                 _q.clear();

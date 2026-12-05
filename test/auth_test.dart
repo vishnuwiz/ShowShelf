@@ -12,6 +12,8 @@ import 'package:showshelf/shell.dart';
 import 'package:showshelf/theme.dart';
 import 'package:showshelf/ui/kit.dart';
 
+import 'fake_cloud.dart';
+
 class FakeAuth implements AuthService {
   FakeAuth([this._user]);
 
@@ -76,12 +78,16 @@ class FakeAuth implements AuthService {
   }
 }
 
+/// A cloud where the person already has a profile, so sign-in goes straight to the app.
 class NullCloud implements CloudStore {
   @override
-  Future<Map<String, dynamic>?> load() async => null;
+  Future<Map<String, dynamic>?> load() async => {'profile': savedProfile()};
 
   @override
   Future<void> save(Map<String, dynamic> data) async {}
+
+  @override
+  Future<void> saveProfile(Map<String, dynamic> profile) async {}
 }
 
 void phone(WidgetTester tester) {
@@ -95,7 +101,7 @@ Future<void> close(WidgetTester tester) => tester.pumpWidget(const SizedBox());
 
 Future<void> login(WidgetTester tester, FakeAuth auth) async {
   phone(tester);
-  await tester.pumpWidget(ShowShelfRoot(auth: auth, loadHome: false, storeFor: (_) => NullCloud()));
+  await tester.pumpWidget(ShowShelfRoot(auth: auth, storeFor: (_) => NullCloud()));
   await tester.pumpAndSettle();
 }
 
@@ -217,7 +223,6 @@ void main() {
     await tester.pumpWidget(
       ShowShelfRoot(
         auth: auth,
-        loadHome: false,
         storeFor: (uid) {
           uids.add(uid);
           return NullCloud();

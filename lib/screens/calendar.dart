@@ -13,17 +13,17 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
-  int offset = 0; // months from November 2026, -2..3
+  int offset = 0; // months from the current month, -12..12
   bool forward = true;
-  DateTime day = DateTime(2026, 11, 23);
+  DateTime day = today;
 
   void _move(int dir) {
     final o = offset + dir;
-    if (o < -2 || o > 3) return;
+    if (o < -12 || o > 12) return;
     setState(() {
       offset = o;
       forward = dir > 0;
-      day = DateTime(2026, 11 + o, 1);
+      day = o == 0 ? today : DateTime(today.year, today.month + o, 1);
     });
   }
 
@@ -32,11 +32,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final s = AppScope.of(context);
     final c = Ss.of(context);
     final top = MediaQuery.paddingOf(context).top;
-    final first = DateTime(2026, 11 + offset, 1);
+    final first = DateTime(today.year, today.month + offset, 1);
     final dim = DateUtils.getDaysInMonth(first.year, first.month);
     final lead = first.weekday - 1; // Monday start
-    bool hasRelease(DateTime d) => releases.any((r) => DateUtils.isSameDay(r.d, d));
-    final items = releases.where((r) => DateUtils.isSameDay(r.d, day)).toList();
+    // Release dates of the titles on this person's shelf, from TMDB.
+    final rel = releasesOf(s.libraryShows().where((t) => s.status[t.id] != 'dropped'));
+    bool hasRelease(DateTime d) => rel.any((r) => DateUtils.isSameDay(r.d, d));
+    final items = rel.where((r) => DateUtils.isSameDay(r.d, day)).toList();
 
     return ListView(
       padding: EdgeInsets.only(top: top + 20, bottom: 32),
@@ -113,7 +115,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 const SizedBox(height: 12),
                 Text('Nothing releases on this day', style: ts(16, w: FontWeight.w600)),
                 const SizedBox(height: 4),
-                Text('Days with a dot have new releases.', style: ts(14, color: c.sub)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  child: Text(
+                    rel.isEmpty ? 'Add series and movies to your shelf and their release dates appear here.' : 'Days with a dot have new releases.',
+                    textAlign: TextAlign.center,
+                    style: ts(14, color: c.sub, height: 1.4),
+                  ),
+                ),
               ],
             ),
           )
@@ -129,7 +138,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       byId(r.id),
                       thumb: 48,
                       line2: r.label,
-                      line3: '${r.kindLabel} · ${r.time}',
+                      line3: r.kindLabel,
                       onTap: () => openTitle(context, r.id),
                       trailing: SsSwitch(on: s.reminders.contains(r.key), label: 'Remind me about ${byId(r.id).title}', onTap: () => s.toggleReminder(r.key)),
                     ),

@@ -58,3 +58,15 @@ lib/
 For release builds pass the same `--dart-define`. A key compiled into an app can be extracted, so use a key you are happy to rotate. Without a key the app makes no TMDB requests. TMDB's terms require the attribution line shown at the bottom of the Profile screen.
 
 With a key, TMDB also supplies each series' real episode names, runtimes, descriptions and stills, plus wide backdrop images on the details screen and Home card. If the app shows painted art and "Episode 1, Episode 2" style names, it was started without the key: look in the VS Code Debug Console for a line starting "TMDB:" (it says "no TMDB_API_KEY" when the key is missing, or the HTTP status when TMDB rejects it).
+
+## Data
+
+There is no sample data in the app. Everything comes from two places:
+
+- **Firestore**: each signed-in person has one document, `users/{uid}`. It holds their `profile`
+  (username, display name, avatar) and their library (status, ratings, watched episodes, saved titles,
+  activity). The existing rules already limit it to its owner.
+- **TMDB**: movies, series, posters, cast, episodes and release dates (see "Real movies and series").
+
+A new person is asked to create a profile first. Every screen has a loading skeleton and an empty state.
+Without a TMDB key, Discover and Search say so instead of showing placeholder titles.

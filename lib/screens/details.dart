@@ -184,10 +184,7 @@ class MovieScreen extends StatelessWidget {
     final segIdx = seg.indexWhere((x) => x.$1 == s.status[t.id]);
     final mine = s.ratings[t.id] ?? 0;
     final crew = [
-      if (t.castNames.isNotEmpty)
-        for (final (i, n) in t.castNames.indexed) (n, i == 0 ? 'Lead' : (i < 3 ? 'Supporting' : 'Featured'), hsl(t.h + i * 70, 35, 32))
-      else
-        for (final (i, id) in t.cast.indexed) (people[id]!, const ['Lead', 'Supporting', 'Featured'][i], hsl(t.h + i * 70, 35, 32)),
+      for (final (i, n) in t.castNames.indexed) (n, i == 0 ? 'Lead' : (i < 3 ? 'Supporting' : 'Featured'), hsl(t.h + i * 70, 35, 32)),
       if (t.dir.isNotEmpty) (t.dir, switch (t.kind) { Kind.movie => 'Director', Kind.series => 'Creator', Kind.anime => 'Studio' }, hsl(t.h + 200, 30, 30)),
     ];
 
@@ -260,9 +257,10 @@ class MovieScreen extends StatelessWidget {
           ),
         ),
         const H2('Synopsis', top: 22, bottom: 8),
-        px(Text(t.syn, style: ts(15, height: 1.55, color: c.sub))),
-        const H2('Cast and crew', top: 24),
-        HRow(
+        px(Text(t.syn.isEmpty ? 'No synopsis available.' : t.syn, style: ts(15, height: 1.55, color: c.sub))),
+        if (crew.isNotEmpty) const H2('Cast and crew', top: 24),
+        if (crew.isNotEmpty)
+          HRow(
           children: [
             for (final p in crew)
               SizedBox(
@@ -283,13 +281,15 @@ class MovieScreen extends StatelessWidget {
               ),
           ],
         ),
-        const H2('Similar'),
-        HRow(
-          children: [
-            for (final m in catalogue.where((x) => x.isMovie && x.id != t.id && x.isRemote == t.isRemote).take(8))
-              PosterCard(m, width: 112, onTap: () => openTitle(context, m.id), caption: '${m.r.toStringAsFixed(1)} · ${m.year}'),
-          ],
-        ),
+        if (t.similar.isNotEmpty) ...[
+          const H2('Similar'),
+          HRow(
+            children: [
+              for (final m in t.similar)
+                PosterCard(m, width: 112, onTap: () => openTitle(context, m.id), caption: [if (m.r > 0) m.r.toStringAsFixed(1), if (m.year > 0) '${m.year}'].join(' · ')),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -323,7 +323,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
       posterW: 104,
       children: [
         const SizedBox(height: 18),
-        px(Text(t.syn, style: ts(15, height: 1.55, color: c.sub))),
+        px(Text(t.syn.isEmpty ? 'No synopsis available.' : t.syn, style: ts(15, height: 1.55, color: c.sub))),
         const SizedBox(height: 20),
         px(
           Container(
@@ -460,7 +460,13 @@ class _EpisodeRow extends StatelessWidget {
                   style: ts(15, w: FontWeight.w600),
                 ),
                 const SizedBox(height: 2),
-                Text('S$season · E$ep · ${Tmdb.instance.minutesOf(show, season, ep)} min', style: ts(13, color: c.sub)),
+                Text(
+                  [
+                    'S$season · E$ep',
+                    if (Tmdb.instance.minutesOf(show, season, ep) != null) '${Tmdb.instance.minutesOf(show, season, ep)} min',
+                  ].join(' · '),
+                  style: ts(13, color: c.sub),
+                ),
                 if (overview.isNotEmpty) ...[
                   const SizedBox(height: 3),
                   Text(overview, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(12, color: c.sub, height: 1.3)),
