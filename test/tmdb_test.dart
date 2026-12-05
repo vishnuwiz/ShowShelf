@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -224,5 +225,104 @@ void main() {
     final list = await t.list('/movie/popular', movie: true);
     expect(list, isEmpty);
     expect(calls, 3);
+  });
+
+  test('random picks keep only titles with a poster, and ask again only when told to', () async {
+    final log = <Uri>[];
+    final t = fakeTmdb(log: log);
+    await t.loadPicks();
+    expect(t.picks.map((s) => s.title).toSet(), {'Zeta Pick', 'Eta Pick'}); // the one without a poster is dropped
+    expect(t.picksLoading, isFalse);
+    final asked = log.length;
+    await t.loadPicks();
+    expect(log.length, asked); // already have some
+    await t.loadPicks(again: true);
+    expect(log.length, greaterThan(asked));
+    expect(log.every((u) => u.queryParameters['page'] != null && int.parse(u.queryParameters['page']!) >= 1), isTrue);
+  });
+
+  test('random picks come from a random page, and a second draw uses a different one', () async {
+    final pages = <int>[];
+    final t = Tmdb(
+      key: 'abc123',
+      random: Random(3),
+      client: MockClient((req) async {
+        pages.add(int.parse(req.url.queryParameters['page']!));
+        return http.Response(jsonEncode({'results': [movieJson(1, 'One', poster: '/1.jpg')]}), 200);
+      }),
+    );
+    await t.loadPicks();
+    await t.loadPicks(again: true);
+    expect(pages, hasLength(2));
+    expect(pages.toSet(), hasLength(2));
+    expect(pages.every((p) => p >= 1 && p <= 25), isTrue);
+  });
+
+  test('random picks that fail say why and are not retried in a loop', () async {
+    var calls = 0;
+    final t = Tmdb(
+      key: 'abc123',
+      client: MockClient((_) async {
+        calls++;
+        return http.Response('nope', 401);
+      }),
+    );
+    await t.loadPicks();
+    expect(t.picks, isEmpty);
+    expect(t.picksError, contains('rejected the API key'));
+    await t.loadPicks();
+    expect(calls, 1);
+    await t.loadPicks(again: true);
+    expect(calls, 2);
+  });
+
+  test('without a key random picks and the catalogue do nothing', () async {
+    final t = Tmdb(key: '', client: MockClient((_) async => fail('no request expected')));
+    await t.loadPicks();
+    await t.loadCatalogue();
+    expect(t.picks, isEmpty);
+    expect(t.catalogue, isEmpty);
+    expect(t.picksError, isNull);
+    expect(t.catalogueError, isNull);
+  });
+
+  test('the catalogue lists films and premieres inside the window, soonest first', () async {
+    final t = fakeTmdb(
+      comingFilms: [
+        movieJson(500, 'Late Film', date: isoDate(today.add(const Duration(days: 9))), poster: '/l.jpg'),
+        movieJson(501, 'Early Film', date: isoDate(today.add(const Duration(days: 2))), poster: '/e.jpg'),
+        movieJson(502, 'Old Film', date: isoDate(today.subtract(const Duration(days: 1))), poster: '/o.jpg'),
+        movieJson(503, 'Far Film', date: isoDate(today.add(const Duration(days: Tmdb.catalogueDays + 5))), poster: '/f.jpg'),
+        movieJson(504, 'Posterless Film', date: isoDate(today.add(const Duration(days: 3)))),
+      ],
+      comingSeries: [tvJson(600, 'New Show', date: isoDate(today.add(const Duration(days: 5))), poster: '/n.jpg')],
+    );
+    await t.loadCatalogue();
+    expect(t.catalogue.map((r) => (r.id, r.type)), [('m501', RelType.movie), ('t600', RelType.series), ('m500', RelType.movie)]);
+    expect(t.catalogue.first.d, today.add(const Duration(days: 2)));
+    expect(t.catalogue[1].kindLabel, 'New series');
+    expect(remoteShows.containsKey('m501'), isTrue); // the calendar can open it
+    expect(t.catalogueLoading, isFalse);
+    expect(t.catalogueError, isNull);
+  });
+
+  test('a catalogue that cannot load says why, and loads on retry', () async {
+    var up = false;
+    final t = Tmdb(
+      key: 'abc123',
+      client: MockClient((_) async {
+        if (!up) return http.Response('nope', 503);
+        return http.Response(jsonEncode({'results': [movieJson(700, 'Back Film', date: isoDate(today), poster: '/b.jpg')]}), 200);
+      }),
+    );
+    await t.loadCatalogue();
+    expect(t.catalogue, isEmpty);
+    expect(t.catalogueError, contains('503'));
+    await t.loadCatalogue(); // no retry loop without asking
+    expect(t.catalogueError, isNotNull);
+    up = true;
+    await t.loadCatalogue(retry: true);
+    expect(t.catalogueError, isNull);
+    expect(t.catalogue.map((r) => r.id), ['m700']);
   });
 }

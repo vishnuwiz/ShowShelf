@@ -13,6 +13,7 @@ import '../ui/art.dart';
 import '../ui/avatars.dart';
 import '../ui/brand_mark.dart';
 import '../ui/kit.dart';
+import '../ui/reel.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -32,6 +33,9 @@ class HomeScreen extends StatelessWidget {
     final profile = AccountScope.maybeOf(context)?.profile;
     final tmdb = Tmdb.instance;
     final loading = s.loading;
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(tmdb.loadPicks()));
+    // Only films the person has not met yet: nothing on the shelf, rated or started.
+    final fresh = [for (final t in tmdb.picks) if (!s.status.containsKey(t.id) && !s.ratings.containsKey(t.id)) t];
 
     final upNext = tmdb.upcoming.where((r) => r.type != RelType.movie && remoteShows.containsKey(r.id)).take(3).toList();
     final airingToday = tmdb.upcoming.where((r) => DateUtils.isSameDay(r.d, today)).length;
@@ -190,6 +194,66 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
         ),
+        if (tmdb.enabled) ...[
+          const SizedBox(height: 26),
+          px(const FilmStrip()),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text('Random picks', style: ts(17, w: FontWeight.w600, ls: -.01)),
+                  ),
+                ),
+                Tap(
+                  label: 'Shuffle random picks',
+                  press: false,
+                  onTap: tmdb.picksLoading ? null : () => unawaited(tmdb.loadPicks(again: true)),
+                  child: SizedBox(
+                    height: 44,
+                    child: Row(
+                      children: [
+                        ReelSpinner(spinning: tmdb.picksLoading, size: 18),
+                        const SizedBox(width: 6),
+                        Text('Shuffle', style: ts(14, w: FontWeight.w600, color: c.accentInk)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (tmdb.picksLoading && fresh.isEmpty)
+            HRow(children: [for (var i = 0; i < 4; i++) const Shimmer(width: 112, height: 168)])
+          else if (fresh.isEmpty && tmdb.picksError != null)
+            px(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tmdb.picksError!, style: ts(14, color: c.sub, height: 1.4)),
+                  const SizedBox(height: 12),
+                  SsButton(label: 'Try again', onTap: () => unawaited(tmdb.loadPicks(again: true))),
+                ],
+              ),
+            )
+          else if (fresh.isNotEmpty)
+            HRow(
+              children: [
+                for (final t in fresh)
+                  PosterCard(
+                    t,
+                    key: ValueKey('pick-${t.id}'),
+                    width: 112,
+                    pop: true,
+                    onTap: () => openTitle(context, t.id),
+                    caption: [if (t.r > 0) t.r.toStringAsFixed(1), if (t.year > 0) '${t.year}'].join(' · '),
+                    star: c.accentInk,
+                  ),
+              ],
+            ),
+        ],
         if (loading) ...[
           const H2('Recently watched', top: 28),
           HRow(children: [for (var i = 0; i < 4; i++) const Shimmer(width: 112, height: 168)]),

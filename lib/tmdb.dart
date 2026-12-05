@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -45,7 +46,10 @@ const _genres = {
 ///
 /// This product uses the TMDB API but is not endorsed or certified by TMDB.
 class Tmdb extends ChangeNotifier {
-  Tmdb({String key = const String.fromEnvironment('TMDB_API_KEY'), http.Client? client}) : _key = key.trim(), _client = client ?? http.Client();
+  Tmdb({String key = const String.fromEnvironment('TMDB_API_KEY'), http.Client? client, math.Random? random})
+    : _key = key.trim(),
+      _client = client ?? http.Client(),
+      _rng = random ?? math.Random();
 
   /// The app-wide instance. Widgets listen to it and redraw when something arrives.
   /// Tests replace it with one backed by a fake client.
@@ -56,6 +60,7 @@ class Tmdb extends ChangeNotifier {
 
   final String _key;
   final http.Client _client;
+  final math.Random _rng;
   final Map<String, TmdbEpisode> _episodes = {};
   final Map<String, Future<List<Show>>> _lists = {};
 
@@ -111,6 +116,98 @@ class Tmdb extends ChangeNotifier {
             _remember(_summary(r, isMovie: movie ?? r['media_type'] == 'movie')),
       ];
     }();
+  }
+
+  /// Well-rated films from a random page of TMDB's catalogue, for the Home screen. Only titles
+  /// with a poster are kept. [loadPicks] fills it; `again: true` draws a new set.
+  List<Show> picks = const [];
+  bool picksLoading = false;
+  String? picksError;
+  int _picksPage = 0;
+  static const _pickPages = 25;
+
+  Future<void> loadPicks({bool again = false}) async {
+    if (!enabled || picksLoading) return;
+    if (!again && (picks.isNotEmpty || picksError != null)) return;
+    picksLoading = true;
+    picksError = null;
+    notifyListeners();
+    try {
+      var page = 1 + _rng.nextInt(_pickPages);
+      if (page == _picksPage) page = page % _pickPages + 1;
+      final all = await list(
+        '/discover/movie',
+        params: {'sort_by': 'vote_average.desc', 'vote_count.gte': '2000', 'include_adult': 'false', 'page': '$page'},
+        movie: true,
+      );
+      _picksPage = page;
+      picks = ([for (final s in all) if (s.poster != null) s]..shuffle(_rng)).take(12).toList();
+    } on TmdbException catch (e) {
+      picksError = e.message;
+    }
+    picksLoading = false;
+    notifyListeners();
+  }
+
+  /// Films in cinemas and new series premiering in the next [catalogueDays] days, most popular
+  /// first, whoever's shelf they are on. [loadCatalogue] fills it for the Calendar.
+  List<Release> catalogue = const [];
+  bool catalogueLoading = false;
+  String? catalogueError;
+  bool _catalogueDone = false;
+  static const catalogueDays = 130;
+
+  Future<void> loadCatalogue({bool retry = false}) async {
+    if (!enabled || catalogueLoading) return;
+    if (!retry && (_catalogueDone || catalogueError != null)) return;
+    catalogueLoading = true;
+    catalogueError = null;
+    notifyListeners();
+    final from = today, to = today.add(const Duration(days: catalogueDays));
+    final found = <String, Release>{};
+    var asked = 0, failed = 0;
+
+    Future<void> pull(bool movie, int page) async {
+      asked++;
+      try {
+        final j = await _get(movie ? '/discover/movie' : '/discover/tv', {
+          'sort_by': 'popularity.desc',
+          'include_adult': 'false',
+          'page': '$page',
+          if (movie) ...{'primary_release_date.gte': isoDate(from), 'primary_release_date.lte': isoDate(to)} else ...{'first_air_date.gte': isoDate(from), 'first_air_date.lte': isoDate(to)},
+        });
+        if (j == null) {
+          failed++;
+          return;
+        }
+        for (final r in ((j['results'] as List?) ?? const []).whereType<Map>()) {
+          if (r['id'] is! num) continue;
+          final d = DateTime.tryParse('${r[movie ? 'release_date' : 'first_air_date'] ?? ''}');
+          if (d == null) continue;
+          final day = DateTime(d.year, d.month, d.day);
+          if (day.isBefore(from) || day.isAfter(to)) continue;
+          final show = _remember(_summary(r, isMovie: movie));
+          if (show.poster == null) continue;
+          found[show.id] = Release(day, show.id, movie ? 'Release day' : 'Series premiere', movie ? RelType.movie : RelType.series);
+        }
+      } catch (e) {
+        failed++;
+        debugPrint('TMDB: upcoming ${movie ? 'films' : 'series'} page $page failed: $e');
+      }
+    }
+
+    await Future.wait([
+      for (final movie in const [true, false])
+        for (var page = 1; page <= 3; page++) pull(movie, page),
+    ]);
+    if (failed == asked) {
+      catalogueError = lastProblem ?? 'TMDB could not answer. Check your connection.';
+    } else {
+      _catalogueDone = true;
+      catalogue = found.values.toList()..sort((a, b) => a.d.compareTo(b.d));
+    }
+    catalogueLoading = false;
+    notifyListeners();
   }
 
   /// Titles TMDB recommends alongside [show].

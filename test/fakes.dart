@@ -118,8 +118,9 @@ class NeverCloud implements CloudStore {
 
 // ---- TMDB fixtures (test data only; the app ships none) ----
 
-Map<String, dynamic> movieJson(int id, String title, {double r = 7.5, String date = '2020-01-01'}) => {
+Map<String, dynamic> movieJson(int id, String title, {double r = 7.5, String date = '2020-01-01', String? poster}) => {
   'id': id,
+  'poster_path': ?poster,
   'title': title,
   'release_date': date,
   'vote_average': r,
@@ -127,10 +128,11 @@ Map<String, dynamic> movieJson(int id, String title, {double r = 7.5, String dat
   'overview': '$title overview.',
 };
 
-Map<String, dynamic> tvJson(int id, String name, {bool anime = false, double r = 8.0}) => {
+Map<String, dynamic> tvJson(int id, String name, {bool anime = false, double r = 8.0, String date = '2021-05-01', String? poster}) => {
   'id': id,
+  'poster_path': ?poster,
   'name': name,
-  'first_air_date': '2021-05-01',
+  'first_air_date': date,
   'vote_average': r,
   'genre_ids': anime ? [16] : [18],
   'original_language': anime ? 'ja' : 'en',
@@ -138,7 +140,9 @@ Map<String, dynamic> tvJson(int id, String name, {bool anime = false, double r =
 };
 
 /// A TMDB client that answers from fixtures. [nextAir] is when series 200's next episode airs.
-Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log}) {
+/// [comingFilms] and [comingSeries] are what the catalogue lists as coming out, and [picksFail]
+/// makes the random-picks request answer with an error.
+Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log, List<Map<String, dynamic>> comingFilms = const [], List<Map<String, dynamic>> comingSeries = const [], bool picksFail = false}) {
   final air = isoDate(nextAir ?? today.add(const Duration(days: 2)));
   Map<String, dynamic> route(String path, Map<String, String> q) {
     switch (path) {
@@ -158,8 +162,18 @@ Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log}) {
           'results': [tvJson(200, 'Beta Series'), tvJson(201, 'Delta Series')],
         };
       case '/discover/tv':
+        if (q.containsKey('first_air_date.gte')) return {'results': q['page'] == '1' ? comingSeries : []};
         return {
           'results': [tvJson(300, 'Epsilon Anime', anime: true)],
+        };
+      case '/discover/movie':
+        if (q.containsKey('primary_release_date.gte')) return {'results': q['page'] == '1' ? comingFilms : []};
+        return {
+          'results': [
+            movieJson(600, 'Zeta Pick', r: 8.6, poster: '/z.jpg'),
+            movieJson(601, 'Eta Pick', r: 8.4, poster: '/e.jpg'),
+            movieJson(602, 'Posterless Pick', r: 8.2),
+          ],
         };
       case '/movie/100/recommendations':
         return {
@@ -216,6 +230,7 @@ Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log}) {
     client: MockClient((req) async {
       log?.add(req.url);
       final path = req.url.path.replaceFirst('/3', '');
+      if (picksFail && path == '/discover/movie' && !req.url.queryParameters.containsKey('primary_release_date.gte')) return http.Response('{}', 503);
       return http.Response(jsonEncode(route(path, req.url.queryParameters)), 200);
     }),
   );
