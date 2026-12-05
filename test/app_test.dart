@@ -217,7 +217,7 @@ void main() {
     await tapTab(tester, 'Profile');
     await tester.scrollUntilVisible(find.text('Haptic feedback'), 300, scrollable: mainScroll());
     expect(s.haptics, isTrue);
-    await tester.tap(find.bySemanticsLabel('Haptic feedback'));
+    await tester.tap(find.byType(SsSwitch)); // the only switch on the Profile screen
     await tester.pumpAndSettle();
     expect(s.haptics, isFalse);
     expect(s.toCloud()['haptics'], isFalse);
