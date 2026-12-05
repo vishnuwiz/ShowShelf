@@ -309,7 +309,9 @@ class Tmdb extends ChangeNotifier {
       debugPrint('TMDB: $path timed out');
       return null;
     } catch (e) {
-      lastProblem = 'Could not reach TMDB. Check your connection. Some mobile networks block TMDB; try Wi-Fi, another network, or set Private DNS to dns.google.';
+      var why = e.toString().split('\n').first;
+      if (why.length > 160) why = '${why.substring(0, 160)}…';
+      lastProblem = 'Could not reach TMDB. Check your connection. Some networks block TMDB; try Wi-Fi, another network, or set Private DNS to dns.google.\n\nDetail: $why';
       debugPrint('TMDB: $path failed: $e');
       return null;
     }
