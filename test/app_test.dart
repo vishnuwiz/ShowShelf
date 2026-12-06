@@ -345,4 +345,28 @@ void main() {
     await tester.pumpAndSettle(); // would time out if the reel kept turning
     expect(find.byType(ReelSpinner), findsOneWidget);
   });
+
+  testWidgets('a movie shows TMDB reviews, long ones expand, and a title with none says so', (tester) async {
+    await boot(tester, saved: savedLibrary());
+    await tapTab(tester, 'Discover');
+    await tester.tap(find.text('Alpha Movie').first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Reviews (2)'), 200, scrollable: mainScroll());
+    expect(find.text('Rae Reader'), findsOneWidget);
+    expect(find.text('3 Mar 2024'), findsOneWidget);
+    expect(find.text('Older Owen'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Read more'), 100, scrollable: mainScroll());
+    await tester.tap(find.text('Read more'));
+    await tester.pumpAndSettle();
+    expect(find.text('Show less'), findsOneWidget);
+    expect(find.text('Reviews are written by TMDB users and are not endorsed by ShowShelf.'), findsOneWidget);
+  });
+
+  testWidgets('a series with no reviews shows an empty state', (tester) async {
+    await boot(tester, saved: savedLibrary());
+    await tester.tap(find.text('Beta Series').first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('No reviews yet. TMDB has none for this title.'), 200, scrollable: mainScroll());
+    expect(find.text('Reviews'), findsOneWidget);
+  });
 }

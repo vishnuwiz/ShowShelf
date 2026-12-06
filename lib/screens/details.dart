@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../tmdb.dart';
 import '../ui/art.dart';
 import '../ui/kit.dart';
+import 'reviews.dart';
 
 /// Scroll page with a parallax backdrop, back button and overlapping poster.
 class _DetailScaffold extends StatefulWidget {
@@ -283,6 +284,7 @@ class MovieScreen extends StatelessWidget {
               ),
           ],
         )],
+        Reviews(t),
         _Similar(t),
       ],
     );
@@ -397,6 +399,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
             ),
           ),
         ),
+        Reviews(t),
       ],
     );
   }
