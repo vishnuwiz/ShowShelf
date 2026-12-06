@@ -219,6 +219,8 @@ void main() {
     await tapTab(tester, 'Profile');
     await tester.scrollUntilVisible(find.text('Haptic feedback'), 300, scrollable: mainScroll());
     expect(s.haptics, isTrue);
+    await tester.ensureVisible(find.byType(SsSwitch)); // the new header pushes it lower, keep it clear of the nav bar
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(SsSwitch)); // the only switch on the Profile screen
     await tester.pumpAndSettle();
     expect(s.haptics, isFalse);
