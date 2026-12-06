@@ -182,6 +182,24 @@ Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log, List<Map<String, dynamic>> com
         };
       case '/movie/100':
         return {...movieJson(100, 'Alpha Movie', r: 8.1), 'runtime': 125, 'genres': [{'id': 18, 'name': 'Drama'}], 'credits': {'cast': [{'name': 'Ana Actor'}], 'crew': [{'job': 'Director', 'name': 'Dee Rector'}]}};
+      case '/movie/100/external_ids':
+        return {'imdb_id': 'tt0100100'};
+      case '/tv/200/external_ids':
+        return {'imdb_id': null};
+      case '/movie/100/reviews':
+        return {
+          'results': [
+            {
+              'author': 'Rae Reader',
+              'content': 'A wonderful film.\r\n\r\n\r\n\r\nWould watch again. ${'Long text. ' * 80}',
+              'created_at': '2024-03-03T10:00:00.000Z',
+              'url': 'https://www.themoviedb.org/review/1',
+              'author_details': {'rating': 8.0},
+            },
+            {'author': 'Older Owen', 'content': 'Fine.', 'created_at': '2023-01-01T10:00:00.000Z', 'author_details': {'rating': null}},
+            {'author': 'Blank', 'content': '   ', 'created_at': '2024-01-01T10:00:00.000Z'},
+          ],
+        };
       case '/movie/101':
         return {...movieJson(101, 'Gamma Movie'), 'runtime': 90, 'genres': [], 'credits': {'cast': [], 'crew': []}};
       case '/tv/200':

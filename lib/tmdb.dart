@@ -15,6 +15,18 @@ class TmdbEpisode {
   final String? still; // full image URL
 }
 
+/// One user review of a title, as TMDB has it.
+class TmdbReview {
+  const TmdbReview({required this.author, required this.content, this.rating, this.date, this.url});
+  final String author, content;
+  final double? rating; // out of 10, when the reviewer gave one
+  final DateTime? date;
+  final String? url; // the review on themoviedb.org
+
+  /// The text with line endings normalised and runs of blank lines collapsed.
+  static String tidy(String raw) => raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+}
+
 class SearchResults {
   const SearchResults(this.movies, this.series, this.people);
   final List<Show> movies, series;
@@ -220,6 +232,36 @@ class Tmdb extends ChangeNotifier {
     if (j == null) return null; // not remembered, so the next visit asks again
     final id = j['imdb_id'];
     return _imdbIds[show.id] = id is String && id.startsWith('tt') ? id : null;
+  }
+
+  final Map<String, List<TmdbReview>> _reviews = {};
+
+  /// User reviews of [show] from TMDB, newest first, kept for the session. Empty when there are
+  /// none. Throws [TmdbException] when TMDB cannot answer.
+  Future<List<TmdbReview>> reviews(Show show) async {
+    if (!enabled) throw TmdbException('No TMDB API key. Run with --dart-define-from-file=tmdb.json to load reviews.');
+    if (!show.isRemote) return const [];
+    final cached = _reviews[show.id];
+    if (cached != null) return cached;
+    final j = await _get('/${show.isMovie ? 'movie' : 'tv'}/${show.id.substring(1)}/reviews');
+    if (j == null) throw TmdbException(lastProblem ?? 'TMDB could not answer. Check your connection.');
+    final out = <TmdbReview>[];
+    for (final r in ((j['results'] as List?) ?? const []).whereType<Map>()) {
+      final text = TmdbReview.tidy('${r['content'] ?? ''}');
+      if (text.isEmpty) continue;
+      final details = r['author_details'];
+      final rating = details is Map && details['rating'] is num ? (details['rating'] as num).toDouble() : null;
+      final author = '${r['author'] ?? ''}'.trim();
+      out.add(TmdbReview(
+        author: author.isEmpty ? 'A TMDB user' : author,
+        content: text,
+        rating: rating,
+        date: DateTime.tryParse('${r['created_at'] ?? ''}')?.toLocal(),
+        url: r['url'] is String ? r['url'] as String : null,
+      ));
+    }
+    out.sort((a, b) => (b.date ?? DateTime(1970)).compareTo(a.date ?? DateTime(1970)));
+    return _reviews[show.id] = out;
   }
 
   /// Titles TMDB recommends alongside [show].
