@@ -11,3 +11,9 @@
 ## Screens
 - Every main screen starts with `BrandHeader` (mark, wordmark, round actions) and a Poppins title.
 - Posters show their score as a dark chip, top left. Discover: segmented All/Movies/Series/Anime, genre chips that open search, trending rails with large lime rank numerals.
+
+## Settings
+- Profile keeps its inline Settings card (theme, haptics) and adds an "All settings" row that opens `SettingsScreen` (`lib/screens/settings.dart`).
+- Settings is grouped rows on one card per group: Profile (edit), Account (`AccountSection`, unchanged), Look and feel (Appearance & motion), Data (Data & sync). Sub-screens push on the current tab, so the nav bar stays.
+- Appearance & motion reads and writes the same `AppState` values as Profile (`setDark`, `setHaptics`) and shows the device's reduced-motion setting read-only; Data & sync shows `AppState.hasUnsaved` and calls `flush()` on "Sync now".
+- Icon tiles are neutral: lime stays on the primary action, progress and the active tab.

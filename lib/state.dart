@@ -115,6 +115,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _saveTimer = Timer(const Duration(milliseconds: 1500), flush);
   }
 
+  /// True while a change has not reached the online copy yet (always false without one).
+  bool get hasUnsaved => _dirty;
+
   /// Saves right now if there is anything unsaved.
   Future<void> flush() async {
     final c = cloud;

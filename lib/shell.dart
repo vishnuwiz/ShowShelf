@@ -12,6 +12,7 @@ import 'screens/home.dart';
 import 'screens/library.dart';
 import 'screens/profile.dart';
 import 'screens/search.dart';
+import 'screens/settings.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'tmdb.dart';
@@ -57,6 +58,11 @@ Future<void> openTitle(BuildContext context, String id) async {
 }
 
 void openSearch(BuildContext context, [String query = '']) => Navigator.of(context).push(_route(SearchScreen(initial: query)));
+
+/// Settings and its two sub-screens, pushed on the current tab so the nav bar stays.
+void openSettings(BuildContext context) => Navigator.of(context).push(_route(const SettingsScreen()));
+void openAppearance(BuildContext context) => Navigator.of(context).push(_route(const AppearanceScreen()));
+void openDataSync(BuildContext context) => Navigator.of(context).push(_route(const DataSyncScreen()));
 
 const _tabs = [(I.home, 'Home'), (I.compass, 'Discover'), (I.library, 'Library'), (I.calendar, 'Calendar'), (I.user, 'Profile')];
 
