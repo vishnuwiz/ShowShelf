@@ -37,6 +37,9 @@ abstract class ProfileStore {
   /// Saves [profile] and claims its username, releasing [previous] if it changed.
   /// Throws [UsernameTaken] when the username belongs to someone else.
   Future<void> save(Profile profile, {String? previous});
+
+  /// Removes the profile and the username it claimed, so the name can be used again.
+  Future<void> delete();
 }
 
 /// Usernames are 3 to 20 lowercase letters, numbers or underscores.

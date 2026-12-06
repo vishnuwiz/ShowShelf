@@ -112,8 +112,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Call after every change worth keeping. Saves once, shortly after the
   /// last change, so a burst of taps costs a single write.
+  /// True while the account is being deleted, so nothing is written back online.
+  bool _savingPaused = false;
+  void pauseSaving() {
+    _savingPaused = true;
+    _saveTimer?.cancel();
+  }
+
+  void resumeSaving() => _savingPaused = false;
+
   void _changed() {
-    if (cloud == null) return;
+    if (cloud == null || _savingPaused) return;
     _dirty = true;
     if (!_ready) return;
     _saveTimer?.cancel();
@@ -126,7 +135,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// Saves right now if there is anything unsaved.
   Future<void> flush() async {
     final c = cloud;
-    if (c == null || !_dirty) return;
+    if (c == null || !_dirty || _savingPaused) return;
     _saveTimer?.cancel();
     _dirty = false;
     try {

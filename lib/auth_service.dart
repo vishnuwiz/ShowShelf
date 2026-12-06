@@ -2,7 +2,7 @@ import 'dart:async';
 
 /// The signed-in person, as the screens need to see them.
 class AppUser {
-  const AppUser({required this.uid, this.email, this.isGuest = false});
+  const AppUser({required this.uid, this.email, this.isGuest = false, this.hasPassword = false});
 
   final String uid;
   final String? email;
@@ -11,11 +11,14 @@ class AppUser {
   /// sign-in can reach it until they create an account.
   final bool isGuest;
 
-  @override
-  bool operator ==(Object other) => other is AppUser && other.uid == uid && other.email == email && other.isGuest == isGuest;
+  /// Signs in with an email and password, so deleting the account needs the password again.
+  final bool hasPassword;
 
   @override
-  int get hashCode => Object.hash(uid, email, isGuest);
+  bool operator ==(Object other) => other is AppUser && other.uid == uid && other.email == email && other.isGuest == isGuest && other.hasPassword == hasPassword;
+
+  @override
+  int get hashCode => Object.hash(uid, email, isGuest, hasPassword);
 }
 
 /// Which field a failure belongs next to.
@@ -63,4 +66,12 @@ abstract class AuthService {
   Future<void> continueAsGuest();
 
   Future<void> signOut();
+
+  /// Proves it is really the account owner, which Firebase asks for before deleting an account.
+  /// Uses [password] for email accounts and the Google window for Google accounts. A guest has
+  /// nothing to prove. Throws [AuthFailure].
+  Future<void> reauthenticate({String? password});
+
+  /// Deletes the signed-in account for good. Throws [AuthFailure].
+  Future<void> deleteAccount();
 }

@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui/avatars.dart';
 import '../ui/kit.dart';
 import 'account.dart';
+import 'delete_account.dart';
 import 'profile_setup.dart';
 
 /// Frame shared by the settings screens: round back button, Poppins title, then [children].
@@ -179,6 +180,19 @@ class SettingsScreen extends StatelessWidget {
             _Row(icon: I.cloud, title: 'Data & sync', subtitle: _syncStatus(s), onTap: () => openDataSync(context)),
           ],
         ),
+        if (scope?.user != null && scope?.deleteAccount != null) ...[
+          const H2('Danger zone'),
+          _Group(
+            children: [
+              _Row(
+                icon: I.trash,
+                title: 'Delete account',
+                subtitle: 'Removes your shelf, profile and reviews for good',
+                onTap: () => confirmDeleteAccount(context),
+              ),
+            ],
+          ),
+        ],
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
           child: Text(

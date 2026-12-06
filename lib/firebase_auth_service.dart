@@ -8,7 +8,7 @@ class FirebaseAuthService implements AuthService {
 
   final FirebaseAuth _auth;
 
-  static AppUser? _map(User? u) => u == null ? null : AppUser(uid: u.uid, email: u.email, isGuest: u.isAnonymous);
+  static AppUser? _map(User? u) => u == null ? null : AppUser(uid: u.uid, email: u.email, isGuest: u.isAnonymous, hasPassword: u.providerData.any((p) => p.providerId == 'password'));
 
   @override
   AppUser? get current => _map(_auth.currentUser);
@@ -45,6 +45,19 @@ class FirebaseAuthService implements AuthService {
   @override
   Future<void> signOut() => _auth.signOut();
 
+  @override
+  Future<void> reauthenticate({String? password}) => _run(() async {
+    final user = _auth.currentUser;
+    if (user == null || user.isAnonymous) return;
+    if (user.providerData.any((p) => p.providerId == 'password')) {
+      return user.reauthenticateWithCredential(EmailAuthProvider.credential(email: user.email ?? '', password: password ?? ''));
+    }
+    return user.reauthenticateWithProvider(GoogleAuthProvider());
+  });
+
+  @override
+  Future<void> deleteAccount() => _run(() async => _auth.currentUser?.delete());
+
   Future<void> _run(Future<Object?> Function() job) async {
     try {
       await job();
@@ -66,6 +79,7 @@ class FirebaseAuthService implements AuthService {
     'credential-already-in-use' => const AuthFailure('That account already exists. Sign out of the guest session, then sign in with it.'),
     'weak-password' => const AuthFailure('Use at least 6 characters.', field: AuthField.password),
     'network-request-failed' => const AuthFailure('No connection. Check your internet and try again.'),
+    'requires-recent-login' => const AuthFailure('For your safety, sign in again, then delete your account.'),
     'too-many-requests' => const AuthFailure('Too many attempts. Wait a few minutes, then try again.'),
     'operation-not-allowed' => const AuthFailure('This sign-in method is switched off. Turn on Email/Password in Firebase Authentication.'),
     _ => AuthFailure('Something went wrong (${e.code}). Try again.'),

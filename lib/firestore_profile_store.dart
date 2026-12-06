@@ -36,4 +36,12 @@ class FirestoreProfileStore implements ProfileStore {
       'joined': existing.data()?['joined'] ?? FieldValue.serverTimestamp(),
     });
   });
+
+  @override
+  Future<void> delete() async {
+    final username = (await _doc.get()).data()?['username'];
+    final batch = _db.batch()..delete(_doc);
+    if (username is String && username.isNotEmpty) batch.delete(_db.collection('usernames').doc(username));
+    await batch.commit();
+  }
 }

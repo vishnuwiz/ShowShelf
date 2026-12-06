@@ -16,6 +16,7 @@ service cloud.firestore {
         && request.resource.data.displayName.size() <= 30
         && request.resource.data.avatar is int
         && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid;
+      allow delete: if request.auth != null && request.auth.uid == uid;
     }
     // One document per username, holding the owner's uid. Readable so a taken name can be detected.
     match /usernames/{name} {

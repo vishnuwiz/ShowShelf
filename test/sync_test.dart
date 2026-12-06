@@ -19,6 +19,14 @@ class FakeCloud implements CloudStore {
     doc = data;
     saves++;
   }
+
+  @override
+  Future<void> delete() async {
+    doc = null;
+    deleted = true;
+  }
+
+  bool deleted = false;
 }
 
 void main() {

@@ -72,6 +72,19 @@ class FakeAuth implements AuthService {
     calls.add('signOut');
     _set(null);
   }
+
+  @override
+  Future<void> reauthenticate({String? password}) async {
+    calls.add('reauth $password');
+    _maybeFail();
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    calls.add('deleteAccount');
+    _maybeFail();
+    _set(null);
+  }
 }
 
 class NullCloud implements CloudStore {
@@ -80,6 +93,9 @@ class NullCloud implements CloudStore {
 
   @override
   Future<void> save(Map<String, dynamic> data) async {}
+
+  @override
+  Future<void> delete() async {}
 }
 
 /// Profiles kept in memory. Usernames in [taken] belong to someone else.
@@ -106,6 +122,14 @@ class FakeProfiles implements ProfileStore {
     saves.add((profile, previous));
     saved = profile;
   }
+
+  bool deleted = false;
+
+  @override
+  Future<void> delete() async {
+    deleted = true;
+    saved = null;
+  }
 }
 
 /// A library document that never arrives, to hold the app in its loading state.
@@ -115,6 +139,9 @@ class NeverCloud implements CloudStore {
 
   @override
   Future<void> save(Map<String, dynamic> data) async {}
+
+  @override
+  Future<void> delete() async {}
 }
 
 // ---- TMDB fixtures (test data only; the app ships none) ----
@@ -367,4 +394,7 @@ class FakeReviewStore implements ReviewStore {
 
   @override
   Future<void> delete(String titleId, String uid) async => items.removeWhere((x) => x.titleId == titleId && x.uid == uid);
+
+  @override
+  Future<void> deleteAllBy(String uid) async => items.removeWhere((x) => x.uid == uid);
 }

@@ -8,4 +8,7 @@ abstract class CloudStore {
 
   /// Replaces the saved document.
   Future<void> save(Map<String, dynamic> data);
+
+  /// Removes the saved document, as part of deleting the account.
+  Future<void> delete();
 }
