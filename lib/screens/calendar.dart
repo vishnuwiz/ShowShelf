@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data.dart';
@@ -6,6 +8,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../tmdb.dart';
 import '../ui/kit.dart';
+import '../ui/reel.dart';
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -14,6 +17,12 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(Tmdb.instance.loadCatalogueUpcoming()));
+  }
+
   int offset = 0; // months from the current one, -2..3
   bool forward = true;
   DateTime day = today;
@@ -38,8 +47,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final first = DateTime(today.year, today.month + offset, 1);
     final dim = DateUtils.getDaysInMonth(first.year, first.month);
     final lead = first.weekday - 1; // Monday start
-    final releases = Tmdb.instance.upcoming.where((r) => remoteShows.containsKey(r.id)).toList();
-    final loading = s.loading || Tmdb.instance.upcomingLoading;
+    final tmdb = Tmdb.instance;
+    final releases = tmdb.calendar.where((r) => remoteShows.containsKey(r.id)).toList();
+    final mine = tmdb.shelfIds;
+    final loading = s.loading || tmdb.upcomingLoading || tmdb.catalogueLoading;
+    final failed = !loading && releases.isEmpty && (tmdb.catalogueFailed || tmdb.upcomingFailed);
     bool hasRelease(DateTime d) => releases.any((r) => DateUtils.isSameDay(r.d, d));
     final items = releases.where((r) => DateUtils.isSameDay(r.d, day)).toList();
 
@@ -105,8 +117,30 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
         ),
         H2(DateUtils.isSameDay(day, today) ? 'Today' : fmtDay(day), top: 22),
-        if (loading)
-          for (var i = 0; i < 2; i++) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 10), child: Shimmer(width: null, height: 68, radius: 18))
+        if (loading) ...[
+          const ReelLoader('Checking upcoming releases'),
+          for (var i = 0; i < 2; i++) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 10), child: Shimmer(width: null, height: 68, radius: 18)),
+        ] else if (failed)
+          px(
+            Tap(
+              label: 'Could not load releases. Try again',
+              onTap: () => unawaited(tmdb.refreshCalendar()),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: cardDeco(c, 18),
+                child: Row(
+                  children: [
+                    Ic(I.alert, size: 20, color: c.sub),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(tmdb.lastProblem ?? 'Could not load upcoming releases.', style: ts(13, color: c.sub, height: 1.35)),
+                    ),
+                    Text('Try again', style: ts(14, w: FontWeight.w600, color: c.accentInk)),
+                  ],
+                ),
+              ),
+            ),
+          )
         else if (items.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
@@ -123,7 +157,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 280),
                   child: Text(
-                    s.status.isEmpty ? 'Add series and films to your shelf to see their release dates here.' : 'Days with a dot have new episodes or films from your shelf.',
+                    tmdb.enabled ? 'Days with a dot have new films, premieres or episodes.' : 'Connect TMDB to see upcoming releases here.',
                     textAlign: TextAlign.center,
                     style: ts(14, color: c.sub, height: 1.4),
                   ),
@@ -143,7 +177,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       byId(r.id),
                       thumb: 48,
                       line2: r.label,
-                      line3: r.kindLabel,
+                      line3: mine.contains(r.id) ? '${r.kindLabel} · On your shelf' : r.kindLabel,
                       onTap: () => openTitle(context, r.id),
                       trailing: SsSwitch(on: s.reminders.contains(r.key), label: 'Remind me about ${byId(r.id).title}', onTap: () => s.toggleReminder(r.key)),
                     ),

@@ -225,4 +225,74 @@ void main() {
     expect(list, isEmpty);
     expect(calls, 3);
   });
+
+  group('catalogue upcoming and random picks', () {
+    Map<String, dynamic> withPoster(Map<String, dynamic> j) => {...j, 'poster_path': '/p${j['id']}.jpg'};
+
+    test('upcoming loads premieres in range and merges them with the shelf, without duplicates', () async {
+      final soon = isoDate(today.add(const Duration(days: 1)));
+      final t = scriptedTmdb({
+        '/discover/movie': (_) => {
+          'results': [
+            withPoster(movieJson(500, 'Zeta Film', date: soon)),
+            withPoster(movieJson(501, 'Long Ago', date: '2001-01-01')), // outside the window
+            {'id': 502, 'title': 'No Date'},
+          ],
+        },
+        '/discover/tv': (_) => {
+          'results': [withPoster({...tvJson(600, 'Eta Series'), 'first_air_date': soon})],
+        },
+      });
+      await t.loadCatalogueUpcoming();
+      expect(t.catalogueFailed, isFalse);
+      expect(t.catalogueUpcoming.map((r) => r.id).toSet(), {'m500', 't600'});
+      expect(t.catalogueUpcoming, hasLength(2)); // three pages of the same title still count once
+      expect(t.catalogueUpcoming.firstWhere((r) => r.id == 'm500').label, 'In cinemas');
+      expect(remoteShows['m500']!.title, 'Zeta Film');
+      expect(t.calendar.map((r) => r.id).where((id) => id == 'm500'), hasLength(1));
+    });
+
+    test('a failed upcoming load says so and can be retried', () async {
+      var down = true;
+      final t = scriptedTmdb({
+        '/discover/movie': (_) => {
+          'results': [withPoster(movieJson(500, 'Zeta Film', date: isoDate(today)))],
+        },
+      }, down: () => down);
+      await t.loadCatalogueUpcoming();
+      expect(t.catalogueFailed, isTrue);
+      expect(t.catalogueUpcoming, isEmpty);
+      down = false;
+      await t.refreshCalendar();
+      expect(t.catalogueFailed, isFalse);
+      expect(t.catalogueUpcoming.map((r) => r.id), ['m500']);
+    });
+
+    test('random picks mix films and series, skip the shelf and titles without a poster', () async {
+      final pages = <String>[];
+      final t = scriptedTmdb({
+        '/discover/movie': (q) {
+          pages.add('movie ${q['page']}');
+          return {
+            'results': [withPoster(movieJson(1, 'One')), withPoster(movieJson(2, 'Two')), movieJson(3, 'No Poster')],
+          };
+        },
+        '/discover/tv': (q) {
+          pages.add('tv ${q['page']}');
+          return {
+            'results': [withPoster(tvJson(4, 'Four'))],
+          };
+        },
+      });
+      final picks = await t.randomPicks(exclude: {'m2'});
+      expect(picks.map((p) => p.id).toSet(), {'m1', 't4'});
+      expect(pages, hasLength(2));
+      expect(pages.map((p) => int.parse(p.split(' ').last)), everyElement(inInclusiveRange(1, 25)));
+    });
+
+    test('random picks throw when TMDB cannot be reached', () async {
+      final t = scriptedTmdb({}, down: () => true);
+      await expectLater(t.randomPicks(), throwsA(isA<TmdbException>()));
+    });
+  });
 }

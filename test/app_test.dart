@@ -8,6 +8,7 @@ import 'package:showshelf/state.dart';
 import 'package:showshelf/tmdb.dart';
 import 'package:showshelf/ui/confetti.dart';
 import 'package:showshelf/ui/kit.dart';
+import 'package:showshelf/ui/reel.dart';
 
 import 'fakes.dart';
 
@@ -271,5 +272,65 @@ void main() {
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
     expect(s.dark, isFalse);
+  });
+
+  testWidgets('the calendar lists upcoming releases from the catalogue even with an empty shelf', (tester) async {
+    final t = scriptedTmdb({
+      '/discover/movie': (_) => {
+        'results': [
+          {...movieJson(500, 'Zeta Film', date: isoDate(today)), 'poster_path': '/z.jpg'},
+        ],
+      },
+    });
+    await boot(tester, tmdb: t);
+    await tapTab(tester, 'Calendar');
+    expect(find.text('Zeta Film'), findsOneWidget);
+    expect(find.text('Nothing releases on this day'), findsNothing);
+  });
+
+  testWidgets('the calendar offers a retry when TMDB cannot be reached', (tester) async {
+    var down = true;
+    final t = scriptedTmdb({
+      '/discover/movie': (_) => {
+        'results': [
+          {...movieJson(500, 'Zeta Film', date: isoDate(today)), 'poster_path': '/z.jpg'},
+        ],
+      },
+    }, down: () => down);
+    await boot(tester, tmdb: t);
+    await tapTab(tester, 'Calendar');
+    expect(find.text('Try again'), findsOneWidget);
+    down = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zeta Film'), findsOneWidget);
+  });
+
+  testWidgets('home shows random picks that are not on the shelf, and the reel deals a new set', (tester) async {
+    var round = 0;
+    final t = scriptedTmdb({
+      '/discover/movie': (_) {
+        round++;
+        return {
+          'results': [
+            {...movieJson(round * 10, 'Pick $round'), 'poster_path': '/p.jpg'},
+          ],
+        };
+      },
+    });
+    await boot(tester, tmdb: t);
+    await tester.scrollUntilVisible(find.text('Random picks'), 200, scrollable: mainScroll());
+    expect(find.text('Random picks'), findsOneWidget);
+    expect(find.text('Pick 1'), findsOneWidget);
+    expect(find.byType(FilmStrip), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Shuffle random picks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pick 2'), findsOneWidget);
+    expect(find.text('Pick 1'), findsNothing);
+  });
+
+  testWidgets('home hides random picks when there are none', (tester) async {
+    await boot(tester);
+    expect(find.text('Random picks'), findsNothing);
   });
 }

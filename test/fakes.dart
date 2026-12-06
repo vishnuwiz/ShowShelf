@@ -221,6 +221,20 @@ Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log}) {
   );
 }
 
+/// A TMDB client that answers each path from [routes] (an empty result list for any other path),
+/// and fails the way a reset connection does while [down] returns true.
+Tmdb scriptedTmdb(Map<String, Map<String, dynamic> Function(Map<String, String> q)> routes, {bool Function()? down}) {
+  return Tmdb(
+    key: 'testkey',
+    client: MockClient((req) async {
+      if (down?.call() ?? false) throw http.ClientException('Connection reset by peer');
+      final path = req.url.path.replaceFirst('/3', '');
+      final body = routes[path]?.call(req.url.queryParameters) ?? {'results': []};
+      return http.Response(jsonEncode(body), 200);
+    }),
+  )..retryDelay = Duration.zero;
+}
+
 /// Titles as they are after TMDB details have loaded, the way a saved library restores them.
 const alphaMovie = Show(
   id: 'm100',

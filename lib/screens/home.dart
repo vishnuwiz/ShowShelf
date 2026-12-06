@@ -13,6 +13,7 @@ import '../ui/art.dart';
 import '../ui/avatars.dart';
 import '../ui/brand_mark.dart';
 import '../ui/kit.dart';
+import '../ui/reel.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -190,6 +191,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
         ),
+        if (tmdb.enabled && !loading) const _RandomPicks(),
         if (loading) ...[
           const H2('Recently watched', top: 28),
           HRow(children: [for (var i = 0; i < 4; i++) const Shimmer(width: 112, height: 168)]),
@@ -214,6 +216,125 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
+/// A row of random films and series from TMDB that are not on the shelf, new on every visit.
+/// The reel button deals a fresh set.
+class _RandomPicks extends StatefulWidget {
+  const _RandomPicks();
+  @override
+  State<_RandomPicks> createState() => _RandomPicksState();
+}
+
+class _RandomPicksState extends State<_RandomPicks> {
+  Future<List<Show>>? _future;
+  int _spin = 0;
+
+  Future<List<Show>> _load(Set<String> onShelf) => Tmdb.instance.randomPicks(exclude: onShelf);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final c = Ss.of(context);
+    final onShelf = s.status.keys.toSet();
+    _future ??= _load(onShelf);
+    return FutureBuilder<List<Show>>(
+      future: _future,
+      builder: (context, snap) {
+        final waiting = snap.connectionState != ConnectionState.done;
+        final list = [for (final t in snap.data ?? const <Show>[]) if (!onShelf.contains(t.id)) t];
+        if (!waiting && !snap.hasError && list.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 26),
+            const FilmStrip(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text('Random picks', style: ts(17, w: FontWeight.w600, ls: -.01)),
+                        ),
+                        const SizedBox(height: 2),
+                        Text('Something you have not seen yet', style: ts(13, color: c.sub)),
+                      ],
+                    ),
+                  ),
+                  Tap(
+                    label: 'Shuffle random picks',
+                    onTap: waiting
+                        ? null
+                        : () => setState(() {
+                            _spin++;
+                            _future = _load(onShelf);
+                          }),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                        child: waiting ? const SpinningReel(size: 24) : ReelButtonIcon(spin: _spin, size: 24),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (waiting)
+              HRow(children: [for (var i = 0; i < 4; i++) const Shimmer(width: 132, height: 198, radius: 14)])
+            else if (snap.hasError)
+              px(
+                Tap(
+                  label: 'Could not load random picks. Try again',
+                  onTap: () => setState(() => _future = _load(onShelf)),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: cardDeco(c, 18),
+                    child: Row(
+                      children: [
+                        Ic(I.alert, size: 20, color: c.sub),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            snap.error is TmdbException ? (snap.error as TmdbException).message : 'Could not load random picks.',
+                            style: ts(13, color: c.sub, height: 1.35),
+                          ),
+                        ),
+                        Text('Try again', style: ts(14, w: FontWeight.w600, color: c.accentInk)),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else
+              Entrance(
+                key: ValueKey(_spin),
+                child: HRow(
+                  children: [
+                    for (final t in list)
+                      PosterCard(
+                        t,
+                        width: 132,
+                        radius: 14,
+                        pop: true,
+                        onTap: () => openTitle(context, t.id),
+                        caption: [if (t.r > 0) t.r.toStringAsFixed(1), if (t.year > 0) '${t.year}'].join(' · '),
+                        star: c.sub,
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// Home when no series is in progress: a short prompt and a way to find something.
 class _NothingInProgress extends StatelessWidget {
   const _NothingInProgress({required this.emptyShelf});
@@ -234,7 +355,7 @@ class _NothingInProgress extends StatelessWidget {
               height: 52,
               alignment: Alignment.center,
               decoration: BoxDecoration(shape: BoxShape.circle, color: c.accent),
-              child: Ic(I.library, size: 24, color: c.onAccent),
+              child: FilmReel(size: 28, color: c.onAccent, hub: c.accent),
             ),
             const SizedBox(height: 12),
             Text(emptyShelf ? 'Your shelf is empty' : 'Nothing in progress', style: ts(17, w: FontWeight.w600)),

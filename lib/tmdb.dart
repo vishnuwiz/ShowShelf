@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -65,6 +66,16 @@ class Tmdb extends ChangeNotifier {
   /// True while [syncUpcoming] is fetching.
   bool upcomingLoading = false;
   String _upcomingFor = '';
+  List<Show> _shelf = const [];
+
+  /// True when the last [syncUpcoming] could not reach TMDB for any title, so the calendar can offer a retry.
+  bool upcomingFailed = false;
+
+  /// Films and series premiering in the next few months, from TMDB's whole catalogue (not only the shelf).
+  List<Release> catalogueUpcoming = const [];
+  bool catalogueLoading = false;
+  bool catalogueFailed = false;
+  bool _catalogueTried = false;
 
   bool get enabled => _key.isNotEmpty;
 
@@ -90,10 +101,11 @@ class Tmdb extends ChangeNotifier {
 
   /// A page of titles from a TMDB list endpoint, such as `/trending/all/week` or `/movie/popular`.
   /// [movie] says what the endpoint returns; null means mixed results that carry a media_type.
-  /// Results are kept for the session. Throws [TmdbException] when TMDB cannot answer.
-  Future<List<Show>> list(String path, {Map<String, String> params = const {}, bool? movie}) {
+  /// Results are kept for the session unless [fresh] asks for a new request. Throws [TmdbException] when TMDB cannot answer.
+  Future<List<Show>> list(String path, {Map<String, String> params = const {}, bool? movie, bool fresh = false}) {
     if (!enabled) return Future.error(TmdbException('No TMDB API key. Run with --dart-define-from-file=tmdb.json to load the catalogue.'));
     final key = '$path?${(params.entries.map((e) => '${e.key}=${e.value}').toList()..sort()).join('&')}';
+    if (fresh) _lists.remove(key);
     return _lists[key] ??= () async {
       Map<String, dynamic>? j;
       try {
@@ -119,17 +131,19 @@ class Tmdb extends ChangeNotifier {
 
   /// Fetches the next release of every title in [shows]: the next episode of a series and the
   /// release date of a film that is not out yet. Does nothing when the set of titles is unchanged.
-  Future<void> syncUpcoming(Iterable<Show> shows) async {
+  Future<void> syncUpcoming(Iterable<Show> shows, {bool force = false}) async {
     final list = shows.where((s) => s.isRemote).toList();
+    _shelf = list;
     final key = (list.map((s) => s.id).toList()..sort()).join(',');
-    if (!enabled || key == _upcomingFor) return;
+    if (!enabled || (key == _upcomingFor && !force)) return;
     _upcomingFor = key;
     upcomingLoading = true;
     notifyListeners();
     final found = <Release>[];
+    var answered = 0;
     await Future.wait(list.map((s) async {
       try {
-        final r = await _nextRelease(s);
+        final r = await _nextRelease(s, onAnswer: () => answered++);
         if (r != null) found.add(r);
       } catch (e) {
         debugPrint('TMDB: no release date for ${s.title}: $e');
@@ -137,13 +151,97 @@ class Tmdb extends ChangeNotifier {
     }));
     if (key != _upcomingFor) return; // the library changed while this ran
     upcoming = found..sort((a, b) => a.d.compareTo(b.d));
+    upcomingFailed = list.isNotEmpty && answered == 0;
     upcomingLoading = false;
     notifyListeners();
   }
 
-  Future<Release?> _nextRelease(Show s) async {
+  /// Loads films and series premiering from the start of this month to the end of the month three
+  /// ahead (the span the calendar can show). Runs once per session unless [force] is set.
+  Future<void> loadCatalogueUpcoming({bool force = false}) async {
+    if (!enabled || catalogueLoading || (_catalogueTried && !force)) return;
+    _catalogueTried = true;
+    catalogueLoading = true;
+    catalogueFailed = false;
+    notifyListeners();
+    final from = DateTime(today.year, today.month, 1);
+    final to = DateTime(today.year, today.month + 4, 0);
+    final movieQ = {
+      'primary_release_date.gte': isoDate(from),
+      'primary_release_date.lte': isoDate(to),
+      'sort_by': 'popularity.desc',
+      'include_adult': 'false',
+    };
+    final tvQ = {'first_air_date.gte': isoDate(from), 'first_air_date.lte': isoDate(to), 'sort_by': 'popularity.desc'};
+    final found = <String, Release>{};
+    var answered = 0;
+    Future<void> page(String path, Map<String, String> q, int n, {required bool movie}) async {
+      try {
+        final j = await _get(path, {...q, 'page': '$n'});
+        if (j == null) return;
+        answered++;
+        for (final r in ((j['results'] as List?) ?? const []).whereType<Map>()) {
+          if (r['id'] is! num) continue;
+          final d = DateTime.tryParse('${(movie ? r['release_date'] : r['first_air_date']) ?? ''}');
+          if (d == null) continue;
+          final day = DateTime(d.year, d.month, d.day);
+          if (day.isBefore(from) || day.isAfter(to)) continue;
+          final show = _remember(_summary(r, isMovie: movie));
+          found['${show.id}$day'] = Release(day, show.id, movie ? 'In cinemas' : 'Series premiere', movie ? RelType.movie : RelType.season);
+        }
+      } catch (e) {
+        debugPrint('TMDB: upcoming $path page $n failed: $e');
+      }
+    }
+
+    await Future.wait([
+      for (var n = 1; n <= 3; n++) page('/discover/movie', movieQ, n, movie: true),
+      for (var n = 1; n <= 2; n++) page('/discover/tv', tvQ, n, movie: false),
+    ]);
+    catalogueUpcoming = found.values.toList()..sort((a, b) => a.d.compareTo(b.d));
+    catalogueFailed = answered == 0;
+    if (catalogueFailed) _catalogueTried = false; // the next visit may try again
+    catalogueLoading = false;
+    notifyListeners();
+  }
+
+  /// Everything the calendar shows: the shelf's next episodes first, then the catalogue's premieres.
+  /// A title on the shelf is not listed twice for the same day.
+  List<Release> get calendar {
+    final mine = {for (final r in upcoming) r.key};
+    return [...upcoming, for (final r in catalogueUpcoming) if (!mine.contains(r.key) && !upcoming.any((u) => u.id == r.id && u.d == r.d)) r]
+      ..sort((a, b) => a.d.compareTo(b.d));
+  }
+
+  /// Ids of the titles whose releases came from the shelf.
+  Set<String> get shelfIds => {for (final s in _shelf) s.id};
+
+  /// Tries every calendar request again.
+  Future<void> refreshCalendar() async {
+    await Future.wait([syncUpcoming(_shelf, force: true), loadCatalogueUpcoming(force: true)]);
+  }
+
+  /// Random films and series the person has not seen before: a random page of well-rated titles,
+  /// different on each call. Titles whose id is in [exclude] are left out.
+  Future<List<Show>> randomPicks({Set<String> exclude = const {}, Random? rng}) async {
+    final r = rng ?? Random();
+    // A few hundred decent titles deep, so the picks feel fresh without being obscure.
+    final q = {'sort_by': 'popularity.desc', 'vote_count.gte': '500', 'vote_average.gte': '6.5', 'include_adult': 'false'};
+    final results = await Future.wait([
+      list('/discover/movie', params: {...q, 'page': '${1 + r.nextInt(25)}'}, movie: true, fresh: true).then<List<Show>?>((v) => v).catchError((_) => null),
+      list('/discover/tv', params: {...q, 'page': '${1 + r.nextInt(15)}'}, movie: false, fresh: true).then<List<Show>?>((v) => v).catchError((_) => null),
+    ]);
+    if (results.every((x) => x == null)) throw TmdbException(lastProblem ?? 'TMDB could not answer. Check your connection.');
+    final pool = [
+      for (final l in results) ...?l,
+    ].where((t) => !exclude.contains(t.id) && t.poster != null).toList()..shuffle(r);
+    return pool.take(12).toList();
+  }
+
+  Future<Release?> _nextRelease(Show s, {void Function()? onAnswer}) async {
     final j = await _get('/${s.isMovie ? 'movie' : 'tv'}/${s.id.substring(1)}');
     if (j == null) return null;
+    onAnswer?.call();
     if (s.isMovie) {
       final d = DateTime.tryParse('${j['release_date'] ?? ''}');
       return d != null && !d.isBefore(today) ? Release(d, s.id, 'Release day', RelType.movie) : null;
