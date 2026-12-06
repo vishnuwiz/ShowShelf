@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 /// A review written in ShowShelf, stored at `reviews/{titleId}_{uid}`: one per person per title.
 /// The name and avatar are copied in when it is written, as profiles themselves are private.
@@ -94,7 +95,13 @@ class FirestoreReviewStore implements ReviewStore {
 
   @override
   Future<List<UserReview>> list(String titleId) async {
-    final snap = await _col.where('titleId', isEqualTo: titleId).limit(100).get();
+    final QuerySnapshot<Map<String, dynamic>> snap;
+    try {
+      snap = await _col.where('titleId', isEqualTo: titleId).limit(100).get();
+    } catch (e) {
+      debugPrint('ShowShelf reviews: could not load $titleId: $e');
+      rethrow;
+    }
     final out = [for (final d in snap.docs) UserReview.fromJson(d.data())];
     out.sort((a, b) => (b.createdAt ?? DateTime.now()).compareTo(a.createdAt ?? DateTime.now()));
     return out;

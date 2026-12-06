@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../account.dart';
@@ -141,18 +142,20 @@ class _ScoresState extends State<_Scores> {
                         Expanded(child: Shimmer(width: null, height: 76, radius: 16)),
                       ],
                     )
-                  : Row(
-                      children: [
-                        if (s!.imdb != null) Expanded(child: _ScoreTile('IMDb', s.imdb!.toStringAsFixed(1), '/10', s.imdbVotes == null ? null : '${s.imdbVotes} votes')),
-                        if (s.rottenTomatoes != null) ...[
-                          if (s.imdb != null) const SizedBox(width: 10),
-                          Expanded(child: _ScoreTile('Rotten Tomatoes', '${s.rottenTomatoes}', '%', null)),
+                  : IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (i, t) in [
+                            if (s!.imdb != null) _ScoreTile('IMDb', s.imdb!.toStringAsFixed(1), '/10', s.imdb! / 10, s.imdbVotes == null ? 'IMDb rating' : '${s.imdbVotes} votes', spoken: s.imdbVotes == null ? null : '${s.imdbVotes} votes'),
+                            if (s.rottenTomatoes != null) _ScoreTile('Rotten Tomatoes', '${s.rottenTomatoes}', '%', s.rottenTomatoes! / 100, 'Tomatometer'),
+                            if (s.metacritic != null) _ScoreTile('Metacritic', '${s.metacritic}', '/100', s.metacritic! / 100, 'Metascore'),
+                          ].indexed) ...[
+                            if (i > 0) const SizedBox(width: 10),
+                            Expanded(child: t),
+                          ],
                         ],
-                        if (s.metacritic != null) ...[
-                          if (s.imdb != null || s.rottenTomatoes != null) const SizedBox(width: 10),
-                          Expanded(child: _ScoreTile('Metacritic', '${s.metacritic}', '/100', null)),
-                        ],
-                      ],
+                      ),
                     ),
             ),
             Padding(
@@ -166,34 +169,49 @@ class _ScoresState extends State<_Scores> {
   }
 }
 
+/// One score. Every tile has the same four rows (name, value, a bar, a caption), so a row of
+/// them lines up whichever scores a title has.
 class _ScoreTile extends StatelessWidget {
-  const _ScoreTile(this.source, this.value, this.unit, this.extra);
-  final String source, value, unit;
-  final String? extra;
+  const _ScoreTile(this.source, this.value, this.unit, this.fraction, this.caption, {this.spoken});
+  final String source, value, unit, caption;
+  final double fraction; // 0 to 1, for the bar
+  final String? spoken; // extra detail for screen readers
 
   @override
   Widget build(BuildContext context) {
     final c = Ss.of(context);
     return Semantics(
-      label: '$source $value${unit == '%' ? ' percent' : ' out of ${unit.substring(1)}'}${extra == null ? '' : ', $extra'}',
+      label: '$source $value${unit == '%' ? ' percent' : ' out of ${unit.substring(1)}'}${spoken == null ? '' : ', $spoken'}',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        padding: const EdgeInsets.all(12),
         decoration: cardDeco(c, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(source, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, w: FontWeight.w600, color: c.sub)),
-            const SizedBox(height: 4),
+            SizedBox(
+              height: 16,
+              width: double.infinity,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(source, maxLines: 1, style: ts(12, w: FontWeight.w600, color: c.sub)),
+              ),
+            ),
+            const SizedBox(height: 6),
             Text.rich(
               TextSpan(
                 children: [
-                  TextSpan(text: value, style: ts(24, w: FontWeight.w700, ls: -.02, tab: true)),
+                  TextSpan(text: value, style: ts(26, w: FontWeight.w700, ls: -.02, tab: true)),
                   TextSpan(text: unit, style: ts(13, w: FontWeight.w600, color: c.sub)),
                 ],
               ),
+              maxLines: 1,
             ),
-            if (extra != null) Text(extra!, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11, color: c.sub)),
+            const SizedBox(height: 8),
+            Bar(value: fraction.clamp(0.0, 1.0), height: 4, fromZero: true),
+            const SizedBox(height: 8),
+            Text(caption, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11, color: c.sub)),
           ],
         ),
       ),
@@ -299,6 +317,8 @@ class _ErrorCard extends StatelessWidget {
     final text = switch (error) {
       TmdbException(:final message) => message,
       JikanException(:final message) => message,
+      FirebaseException(code: 'permission-denied') =>
+        'ShowShelf reviews are not switched on yet. The Firestore rules for reviews need to be published.',
       _ => 'Could not load reviews. Check your connection.',
     };
     return px(
@@ -477,7 +497,7 @@ class _ShelfTabState extends State<_ShelfTab> {
             if (loading)
               for (var i = 0; i < 2; i++) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 10), child: Shimmer(width: null, height: 120, radius: 18))
             else if (snap.hasError)
-              _ErrorCard('', onRetry: _reload)
+              _ErrorCard(snap.error, onRetry: _reload)
             else ...[
               if (canWrite && mine == null)
                 Padding(

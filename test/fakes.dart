@@ -312,11 +312,18 @@ class FakeReviewStore implements ReviewStore {
   final List<UserReview> items;
   bool failSave = false;
 
+  /// When set, listing throws this (a Firestore permission error, say).
+  Object? failList;
+
   @override
   bool get available => true;
 
   @override
-  Future<List<UserReview>> list(String titleId) async => [for (final r in items) if (r.titleId == titleId) r];
+  Future<List<UserReview>> list(String titleId) async {
+    final e = failList;
+    if (e != null) throw e;
+    return [for (final r in items) if (r.titleId == titleId) r];
+  }
 
   @override
   Future<void> save(UserReview r) async {

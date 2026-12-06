@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -387,6 +388,11 @@ void main() {
     expect(find.bySemanticsLabel('IMDb 8.8 out of 10, 2,713,293 votes'), findsOneWidget);
     expect(find.bySemanticsLabel('Rotten Tomatoes 87 percent'), findsOneWidget);
     expect(find.bySemanticsLabel('Metacritic 74 out of 100'), findsOneWidget);
+    // All three tiles are the same height, whatever each one shows.
+    final heights = {
+      for (final l in ['IMDb 8.8 out of 10, 2,713,293 votes', 'Rotten Tomatoes 87 percent', 'Metacritic 74 out of 100']) tester.getSize(find.bySemanticsLabel(l)).height,
+    };
+    expect(heights, hasLength(1));
   });
 
   testWidgets('no OMDb key means no scores section', (tester) async {
@@ -482,5 +488,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('No reviews yet. TMDB has none for this title.'), 200, scrollable: mainScroll());
     expect(find.text('Reviews'), findsOneWidget);
+  });
+
+  testWidgets('ShowShelf reviews explain when the Firestore rules are not published', (tester) async {
+    final store = FakeReviewStore()..failList = FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied');
+    final before = ReviewStore.instance;
+    ReviewStore.instance = store;
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    await tapTab(tester, 'Discover');
+    await tapSeen(tester, find.text('Alpha Movie').first);
+    await tester.scrollUntilVisible(find.text('Reviews'), 200, scrollable: mainScroll());
+    await tapSeen(tester, find.text('ShowShelf').last);
+    expect(find.textContaining('not switched on yet'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
   });
 }
