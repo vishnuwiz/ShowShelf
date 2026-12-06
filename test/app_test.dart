@@ -482,6 +482,25 @@ void main() {
     expect(find.text('Reviews are written by TMDB users and are not endorsed by ShowShelf.'), findsOneWidget);
   });
 
+  testWidgets('a movie says where to watch it in the device country, with the data credit', (tester) async {
+    await boot(tester, saved: savedLibrary());
+    await tapTab(tester, 'Discover');
+    await tester.tap(find.text('Alpha Movie').first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Where to watch'), 200, scrollable: mainScroll());
+    expect(find.text('Netflix'), findsOneWidget);
+    expect(find.text('Apple TV'), findsWidgets); // rent and buy
+    expect(find.text('Availability in US from JustWatch, via TMDB.'), findsOneWidget);
+  });
+
+  testWidgets('a series with no providers says it is not listed', (tester) async {
+    await boot(tester, saved: savedLibrary());
+    await tester.tap(find.text('Beta Series').first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Not listed on a streaming service in US yet.'), 200, scrollable: mainScroll());
+    expect(find.text('Where to watch'), findsOneWidget);
+  });
+
   testWidgets('a series with no reviews shows an empty state', (tester) async {
     await boot(tester, saved: savedLibrary());
     await tester.tap(find.text('Beta Series').first);

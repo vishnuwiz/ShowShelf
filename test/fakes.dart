@@ -200,6 +200,30 @@ Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log, List<Map<String, dynamic>> com
             {'author': 'Blank', 'content': '   ', 'created_at': '2024-01-01T10:00:00.000Z'},
           ],
         };
+      case '/movie/100/watch/providers':
+        return {
+          'results': {
+            'US': {
+              'link': 'https://www.themoviedb.org/movie/100/watch',
+              'flatrate': [
+                {'provider_id': 8, 'provider_name': 'Netflix', 'logo_path': '/n.jpg'},
+              ],
+              'rent': [
+                {'provider_id': 2, 'provider_name': 'Apple TV', 'logo_path': '/a.jpg'},
+              ],
+              'buy': [
+                {'provider_id': 2, 'provider_name': 'Apple TV', 'logo_path': '/a.jpg'},
+              ],
+            },
+            'IN': {
+              'flatrate': [
+                {'provider_id': 122, 'provider_name': 'Hotstar', 'logo_path': '/h.jpg'},
+              ],
+            },
+          },
+        };
+      case '/tv/200/watch/providers':
+        return {'results': {}};
       case '/movie/101':
         return {...movieJson(101, 'Gamma Movie'), 'runtime': 90, 'genres': [], 'credits': {'cast': [], 'crew': []}};
       case '/tv/200':

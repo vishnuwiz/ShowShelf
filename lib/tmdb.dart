@@ -27,6 +27,21 @@ class TmdbReview {
   static String tidy(String raw) => raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
 }
 
+/// One service that carries a title.
+class WatchProvider {
+  const WatchProvider({required this.name, this.logo});
+  final String name;
+  final String? logo; // full image URL
+}
+
+/// Where a title can be watched in one country. TMDB supplies this; the data comes from JustWatch.
+class WatchProviders {
+  const WatchProviders({required this.region, this.stream = const [], this.free = const [], this.rent = const [], this.buy = const []});
+  final String region; // two-letter country code
+  final List<WatchProvider> stream, free, rent, buy;
+  bool get isEmpty => stream.isEmpty && free.isEmpty && rent.isEmpty && buy.isEmpty;
+}
+
 class SearchResults {
   const SearchResults(this.movies, this.series, this.people);
   final List<Show> movies, series;
@@ -262,6 +277,41 @@ class Tmdb extends ChangeNotifier {
     }
     out.sort((a, b) => (b.date ?? DateTime(1970)).compareTo(a.date ?? DateTime(1970)));
     return _reviews[show.id] = out;
+  }
+
+  final Map<String, Map<String, dynamic>> _providers = {};
+
+  /// Where [show] can be watched in [region] (a two-letter country code), kept for the session.
+  /// Empty lists when TMDB has nothing for that country. Throws [TmdbException] when TMDB cannot answer.
+  Future<WatchProviders> providers(Show show, String region) async {
+    if (!enabled) throw TmdbException('No TMDB API key. Run with --dart-define-from-file=tmdb.json to see where to watch.');
+    final code = region.toUpperCase();
+    if (!show.isRemote) return WatchProviders(region: code);
+    var all = _providers[show.id];
+    if (all == null) {
+      final j = await _get('/${show.isMovie ? 'movie' : 'tv'}/${show.id.substring(1)}/watch/providers');
+      if (j == null) throw TmdbException(lastProblem ?? 'TMDB could not answer. Check your connection.');
+      final r = j['results'];
+      all = _providers[show.id] = r is Map<String, dynamic> ? r : <String, dynamic>{};
+    }
+    final here = all[code];
+    if (here is! Map) return WatchProviders(region: code);
+    List<WatchProvider> pick(List<String> keys) {
+      final seen = <int>{};
+      final out = <WatchProvider>[];
+      for (final k in keys) {
+        for (final p in (here[k] as List? ?? const []).whereType<Map>()) {
+          final name = '${p['provider_name'] ?? ''}'.trim();
+          final id = (p['provider_id'] as num?)?.toInt() ?? name.hashCode;
+          if (name.isEmpty || !seen.add(id)) continue;
+          final logo = p['logo_path'];
+          out.add(WatchProvider(name: name, logo: logo is String && logo.isNotEmpty ? '$_img/w92$logo' : null));
+        }
+      }
+      return out;
+    }
+
+    return WatchProviders(region: code, stream: pick(['flatrate']), free: pick(['free', 'ads']), rent: pick(['rent']), buy: pick(['buy']));
   }
 
   /// Titles TMDB recommends alongside [show].
