@@ -272,6 +272,22 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                         SsSwitch(on: s.haptics, label: 'Haptic feedback', onTap: () => s.setHaptics(!s.haptics)),
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    Container(height: 1, color: c.line),
+                    Tap(
+                      label: 'All settings',
+                      press: false,
+                      onTap: () => openSettings(context),
+                      child: SizedBox(
+                        height: 48,
+                        child: Row(
+                          children: [
+                            Expanded(child: Text('All settings', style: ts(15, w: FontWeight.w600))),
+                            Ic(I.chevR, size: 20, color: c.sub),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
