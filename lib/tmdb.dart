@@ -210,6 +210,18 @@ class Tmdb extends ChangeNotifier {
     notifyListeners();
   }
 
+  final Map<String, String?> _imdbIds = {};
+
+  /// The IMDb id of [show] such as `tt1375666`, or null when TMDB does not know it or cannot be reached.
+  Future<String?> imdbId(Show show) async {
+    if (!enabled || !show.isRemote) return null;
+    if (_imdbIds.containsKey(show.id)) return _imdbIds[show.id];
+    final j = await _get('/${show.isMovie ? 'movie' : 'tv'}/${show.id.substring(1)}/external_ids');
+    if (j == null) return null; // not remembered, so the next visit asks again
+    final id = j['imdb_id'];
+    return _imdbIds[show.id] = id is String && id.startsWith('tt') ? id : null;
+  }
+
   /// Titles TMDB recommends alongside [show].
   Future<List<Show>> similar(Show show) =>
       list('/${show.isMovie ? 'movie' : 'tv'}/${show.id.substring(1)}/recommendations', movie: show.isMovie);

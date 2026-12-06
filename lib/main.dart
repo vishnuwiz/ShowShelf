@@ -11,6 +11,7 @@ import 'firebase_options.dart';
 import 'firestore_profile_store.dart';
 import 'firestore_store.dart';
 import 'profile.dart';
+import 'review_store.dart';
 import 'screens/login.dart';
 import 'screens/profile_setup.dart';
 import 'shell.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  ReviewStore.instance = FirestoreReviewStore();
   runApp(ShowShelfRoot(auth: FirebaseAuthService(), storeFor: FirestoreStore.new, profileFor: FirestoreProfileStore.new, splash: true));
 }
 

@@ -7,6 +7,7 @@ import 'package:showshelf/auth_service.dart';
 import 'package:showshelf/cloud_store.dart';
 import 'package:showshelf/data.dart';
 import 'package:showshelf/profile.dart';
+import 'package:showshelf/review_store.dart';
 import 'package:showshelf/tmdb.dart';
 
 class FakeAuth implements AuthService {
@@ -286,3 +287,35 @@ Map<String, dynamic> savedLibrary() => {
   'touched': {'t200': 2, 'm100': 1},
   'shows': {'t200': betaSeries.toJson(), 'm100': alphaMovie.toJson()},
 };
+
+/// ShowShelf reviews held in memory.
+class FakeReviewStore implements ReviewStore {
+  FakeReviewStore([List<UserReview> initial = const []]) : items = [...initial];
+  final List<UserReview> items;
+  bool failSave = false;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<List<UserReview>> list(String titleId) async => [for (final r in items) if (r.titleId == titleId) r];
+
+  @override
+  Future<void> save(UserReview r) async {
+    if (failSave) throw Exception('offline');
+    items.removeWhere((x) => x.titleId == r.titleId && x.uid == r.uid);
+    items.add(UserReview(
+      titleId: r.titleId,
+      uid: r.uid,
+      username: r.username,
+      displayName: r.displayName,
+      avatar: r.avatar,
+      rating: r.rating,
+      text: r.text,
+      createdAt: DateTime.now(),
+    ));
+  }
+
+  @override
+  Future<void> delete(String titleId, String uid) async => items.removeWhere((x) => x.titleId == titleId && x.uid == uid);
+}

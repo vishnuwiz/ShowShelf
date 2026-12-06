@@ -325,4 +325,20 @@ void main() {
     expect(t.catalogueError, isNull);
     expect(t.catalogue.map((r) => r.id), ['m700']);
   });
+
+  group('imdb id', () {
+    test('comes from external_ids and is kept for the session', () async {
+      final log = <Uri>[];
+      final t = fakeTmdb(log: log);
+      expect(await t.imdbId(alphaMovie), 'tt0100100');
+      await t.imdbId(alphaMovie);
+      expect(log, hasLength(1));
+    });
+
+    test('is null when TMDB has none, and for a title that is not from TMDB', () async {
+      final t = fakeTmdb();
+      expect(await t.imdbId(betaSeries), isNull);
+      expect(await Tmdb(key: '').imdbId(alphaMovie), isNull);
+    });
+  });
 }
