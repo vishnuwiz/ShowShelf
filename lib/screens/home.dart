@@ -55,18 +55,8 @@ class HomeScreen extends StatelessWidget {
         px(
           Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: c.accent,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: c.edge),
-                ),
-                alignment: Alignment.center,
-                child: const ShowShelfMark(width: 17, color: kCharcoal),
-              ),
-              const SizedBox(width: 9),
+              ShowShelfMark(width: 26, color: c.isDark ? kLime : c.accentInk),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text.rich(
                   TextSpan(
@@ -74,7 +64,7 @@ class HomeScreen extends StatelessWidget {
                       TextSpan(text: 'Show', style: TextStyle(color: c.text)),
                       TextSpan(text: 'Shelf', style: TextStyle(color: c.accentInk)),
                     ],
-                    style: ts(18, w: FontWeight.w700, ls: -.02).copyWith(fontFamily: 'Poppins'),
+                    style: hd(21),
                   ),
                 ),
               ),
@@ -110,7 +100,7 @@ class HomeScreen extends StatelessWidget {
         const H2('Continue watching', bottom: 12),
         px(
           loading
-              ? const Shimmer(width: null, height: 280, radius: 24)
+              ? const Shimmer(width: null, height: 280, radius: 28)
               : current == null
               ? _NothingInProgress(emptyShelf: s.status.isEmpty)
               : _ContinueCard(current),
@@ -174,7 +164,7 @@ class HomeScreen extends StatelessWidget {
                             label: '${libStats[i].$2} ${libStats[i].$1}. Open in library',
                             child: Container(
                               padding: const EdgeInsets.all(14),
-                              decoration: cardDeco(c, 18),
+                              decoration: cardDeco(c, kRCard),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -338,7 +328,7 @@ class _ContinueCard extends StatelessWidget {
       height: 280,
       child: ArtBox(
         Art.of(t),
-        radius: 24,
+        radius: 28,
         child: Stack(
           children: [
             if (backdrop != null) Positioned.fill(child: RemoteArt(backdrop)),
@@ -399,7 +389,7 @@ class _ContinueCard extends StatelessWidget {
                     child: AnimatedContainer(
                       duration: ms(context, 300),
                       height: 48,
-                      decoration: BoxDecoration(color: s.marking ? c.ok : c.accent, borderRadius: BorderRadius.circular(16)),
+                      decoration: BoxDecoration(color: s.marking ? c.ok : c.accent, borderRadius: BorderRadius.circular(24)),
                       alignment: Alignment.center,
                       child: s.marking
                           ? Entrance(

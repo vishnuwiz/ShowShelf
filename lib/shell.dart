@@ -163,60 +163,48 @@ class _NavBar extends StatelessWidget {
           color: c.bg2,
           border: Border(top: BorderSide(color: c.line)),
         ),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final w = box.maxWidth / 5;
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                AnimatedPositioned(
-                  duration: ms(context, 450),
-                  curve: kSpringSoft,
-                  left: index * w + (w - 30) / 2,
-                  top: -1,
-                  child: Container(
-                    width: 30,
-                    height: 3,
-                    decoration: BoxDecoration(
-                      color: c.accentInk,
-                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
+        child: Row(
+          children: [
+            for (var i = 0; i < 5; i++)
+              Expanded(
+                child: Tap(
+                  label: _tabs[i].$2,
+                  selected: i == index,
+                  press: false,
+                  onTap: () {
+                    if (i != index) Haptics.select();
+                    onTap(i);
+                  },
+                  child: TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: i == index ? c.accentInk : c.sub),
+                    duration: ms(context, 250),
+                    builder: (_, col, _) => Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        // Active tab: a lime-tinted pill behind the icon.
+                        AnimatedContainer(
+                          duration: ms(context, 300),
+                          curve: kSpringSoft,
+                          width: 56,
+                          height: 30,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: i == index ? c.accentInk.withValues(alpha: .14) : Colors.transparent,
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          child: Pop(trigger: i == index, child: Ic(_tabs[i].$1, size: 22, color: col)),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _tabs[i].$2,
+                          style: ts(11, w: i == index ? FontWeight.w700 : FontWeight.w500, color: col),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-                Row(
-                  children: [
-                    for (var i = 0; i < 5; i++)
-                      Expanded(
-                        child: Tap(
-                          label: _tabs[i].$2,
-                          selected: i == index,
-                          press: false,
-                          onTap: () {
-                            if (i != index) Haptics.select();
-                            onTap(i);
-                          },
-                          child: TweenAnimationBuilder<Color?>(
-                            tween: ColorTween(end: i == index ? c.accentInk : c.sub),
-                            duration: ms(context, 250),
-                            builder: (_, col, _) => Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Pop(trigger: i == index, child: Ic(_tabs[i].$1, size: 24, color: col)),
-                                const SizedBox(height: 4),
-                                Text(
-                                  _tabs[i].$2,
-                                  style: ts(11, w: FontWeight.w600, color: col),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            );
-          },
+              ),
+          ],
         ),
       ),
     );

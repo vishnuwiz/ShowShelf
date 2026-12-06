@@ -30,10 +30,10 @@ class Ss extends ThemeExtension<Ss> {
     bg: Color(0xFF101114),
     bg2: Color(0xFF181A1F),
     card: Color(0xFF202329),
-    cardEdge: Color(0x00000000),
-    text: Color(0xFFFFFFFF),
-    sub: Color(0xFFA1A5AE),
-    line: Color(0xFF30343B),
+    cardEdge: Color(0x12FFFFFF),
+    text: Color(0xFFF2F3F5),
+    sub: Color(0xFF9AA0AB),
+    line: Color(0xFF2A2E36),
     accent: Color(0xFFC6FF4D),
     accentInk: Color(0xFFC6FF4D),
     onAccent: Color(0xFF101114),
@@ -98,6 +98,13 @@ ThemeData buildTheme(Ss c) => ThemeData(
   highlightColor: Colors.transparent,
   extensions: [c],
 );
+
+/// Redesign tokens: radii (cards, chips, hero art) and the Poppins display face.
+const kRCard = 20.0, kRHero = 28.0, kRChip = 22.0, kRPoster = 16.0;
+
+/// Display text (Poppins) for titles and the wordmark; body stays Inter.
+TextStyle hd(double size, {FontWeight w = FontWeight.w700, Color? color, double ls = -.02, double? height}) =>
+    TextStyle(fontFamily: 'Poppins', fontSize: size, fontWeight: w, color: color, letterSpacing: ls * size, height: height);
 
 /// Text style helper. [ls] is letter spacing in em, like the CSS source.
 /// [tab] turns on tabular numerals, for counters and stats that change.

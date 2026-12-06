@@ -114,7 +114,7 @@ class IconBtn extends StatelessWidget {
       child: Container(
         width: 44,
         height: 44,
-        decoration: plain ? null : cardDeco(c, 14),
+        decoration: plain ? null : BoxDecoration(shape: BoxShape.circle, color: c.card, border: Border.all(color: c.cardEdge)),
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -154,19 +154,24 @@ class Pill extends StatelessWidget {
     return Tap(
       selected: on,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: ms(context, 250),
-        height: 44,
-        padding: EdgeInsets.symmetric(horizontal: padH),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? c.accent : c.card,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: on ? c.edge : c.cardEdge),
-        ),
-        child: Text(
-          label,
-          style: ts(14, w: FontWeight.w600, color: on ? c.onAccent : c.text),
+      child: SizedBox(
+        height: 44, // full touch target; the chip itself is drawn 38 tall
+        child: Center(
+          child: AnimatedContainer(
+            duration: ms(context, 250),
+            height: 38,
+            padding: EdgeInsets.symmetric(horizontal: padH),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: on ? c.accent : c.card,
+              borderRadius: BorderRadius.circular(19),
+              border: Border.all(color: on ? c.edge : c.cardEdge),
+            ),
+            child: Text(
+              label,
+              style: ts(14, w: FontWeight.w600, color: on ? c.onAccent : c.text),
+            ),
+          ),
         ),
       ),
     );
@@ -208,12 +213,12 @@ class SsSwitch extends StatelessWidget {
         child: Center(
           child: AnimatedContainer(
             duration: ms(context, 250),
-            width: 48,
-            height: 28,
-            padding: const EdgeInsets.all(3),
+            width: 52,
+            height: 32,
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
               color: on ? c.accent : c.line,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: on ? c.edge : Colors.transparent),
             ),
             child: AnimatedAlign(
@@ -222,8 +227,8 @@ class SsSwitch extends StatelessWidget {
               alignment: on ? Alignment.centerRight : Alignment.centerLeft,
               child: AnimatedContainer(
                 duration: ms(context, 250),
-                width: 20,
-                height: 20,
+                width: 24,
+                height: 24,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: on ? c.onAccent : c.sub,
@@ -240,7 +245,7 @@ class SsSwitch extends StatelessWidget {
 
 /// Segmented control with a sliding lime thumb. [index] null = nothing selected.
 class Segmented extends StatelessWidget {
-  const Segmented({super.key, required this.labels, required this.index, required this.onTap, this.icons, this.track, this.radius = 16});
+  const Segmented({super.key, required this.labels, required this.index, required this.onTap, this.icons, this.track, this.radius = 24});
   final List<String> labels;
   final List<String>? icons;
   final int? index;
@@ -502,7 +507,7 @@ class H1 extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
-    child: Text(text, style: ts(size, w: FontWeight.w700, ls: -.03, height: 1.12)),
+    child: Text(text, style: hd(size, ls: -.02, height: 1.15)),
   );
 }
 
@@ -544,7 +549,7 @@ Widget px(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizonta
 
 /// Poster plus title and one caption line.
 class PosterCard extends StatelessWidget {
-  const PosterCard(this.show, {super.key, required this.width, required this.onTap, required this.caption, this.radius = 12, this.star, this.pop = false});
+  const PosterCard(this.show, {super.key, required this.width, required this.onTap, required this.caption, this.radius = kRPoster, this.star, this.pop = false});
   final Show show;
   final double width, radius;
   final VoidCallback onTap;
@@ -608,7 +613,7 @@ class TitleRow extends StatelessWidget {
     final c = Ss.of(context);
     return Container(
       padding: const EdgeInsets.all(10),
-      decoration: cardDeco(c, 18),
+      decoration: cardDeco(c, kRCard),
       child: Row(
         children: [
           Expanded(
@@ -685,7 +690,7 @@ class SearchField extends StatefulWidget {
     required this.controller,
     required this.hint,
     this.height = 48,
-    this.radius = 16,
+    this.radius = 24,
     this.fontSize = 15,
     this.autofocus = false,
     this.trailing,
@@ -772,7 +777,7 @@ class SsButton extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: secondary ? Colors.transparent : c.accent,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(26),
           border: secondary ? Border.all(color: c.isDark ? c.line : c.edge) : null,
         ),
         child: busy
