@@ -4,7 +4,6 @@ import '../data.dart';
 import '../shell.dart';
 import '../theme.dart';
 import '../tmdb.dart';
-import '../ui/art.dart';
 import '../ui/kit.dart';
 
 class DiscoverScreen extends StatefulWidget {
@@ -52,36 +51,26 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return ListView(
       padding: EdgeInsets.only(top: top + 20, bottom: 32),
       children: [
+        BrandHeader(actions: [IconBtn(I.search, label: 'Search', onTap: () => openSearch(context))]),
+        const SizedBox(height: 18),
         px(const H1('Discover')),
-        const SizedBox(height: 14),
         px(
-          Tap(
-            label: 'Search movies, series and people',
-            onTap: () => openSearch(context),
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: cardDeco(c, 16),
-              child: Row(
-                children: [
-                  Ic(I.search, size: 20, color: c.sub),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Search movies, series, people',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ts(15, color: c.sub),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Fresh picks across everything you track', style: ts(14, color: c.sub)),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
+        px(
+          Segmented(
+            labels: [for (final ch in _chips) ch.$2],
+            index: _chips.indexWhere((ch) => ch.$1 == filter),
+            onTap: (i) => setState(() => filter = _chips[i].$1),
+          ),
+        ),
+        const SizedBox(height: 12),
         PillRow(
-          children: [for (final ch in _chips) Pill(ch.$2, on: filter == ch.$1, onTap: () => setState(() => filter = ch.$1))],
+          children: [for (final g in _genres) Pill(g.$1, on: false, onTap: () => openSearch(context, g.$1))],
         ),
         if (!Tmdb.instance.enabled)
           const _CatalogueUnavailable()
@@ -94,42 +83,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               children: [for (final sec in _sections) _SectionView(sec, key: ValueKey('${sec.path}${sec.params}'))],
             ),
           ),
-        const H2('Browse by genre', top: 16),
-        px(
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            padding: EdgeInsets.zero,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 165 / 72,
-            children: [
-              for (final g in _genres)
-                Tap(
-                  label: 'Browse ${g.$1}',
-                  onTap: () => openSearch(context, g.$1),
-                  child: ArtBox(
-                    Art(g.$2, g.$3),
-                    radius: 16,
-                    ridge: false,
-                    child: Align(
-                      alignment: Alignment.bottomLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                        child: Text(
-                          g.$1,
-                          style: ts(15, w: FontWeight.w700, color: Colors.white).copyWith(
-                            shadows: const [Shadow(color: Color(0x80000000), blurRadius: 6, offset: Offset(0, 1))],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -173,14 +126,16 @@ class _SectionViewState extends State<_SectionView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               H2(sec.title),
-              if (sec.style == _Style.ranked)
-                for (var i = 0; i < 4; i++) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 10), child: Shimmer(width: null, height: 76, radius: 18))
-              else
-                HRow(
-                  children: [
-                    for (var i = 0; i < 4; i++) Shimmer(width: sec.style == _Style.big ? 152 : 112, height: sec.style == _Style.big ? 228 : 168, radius: 14),
-                  ],
-                ),
+              HRow(
+                children: [
+                  for (var i = 0; i < 4; i++)
+                    Shimmer(
+                      width: sec.style == _Style.big ? 152 : (sec.style == _Style.ranked ? 128 : 112),
+                      height: sec.style == _Style.big ? 228 : (sec.style == _Style.ranked ? 184 : 168),
+                      radius: 16,
+                    ),
+                ],
+              ),
             ],
           );
         }
@@ -222,24 +177,30 @@ class _SectionViewState extends State<_SectionView> {
           children: [
             H2(sec.title),
             if (sec.style == _Style.ranked)
-              for (final (i, t) in list.take(5).indexed)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                  child: TitleRow(
-                    t,
-                    line2: [t.kindLabel, if (t.genre.isNotEmpty) t.genre, if (t.year > 0) '${t.year}'].join(' · '),
-                    onTap: () => openTitle(context, t.id),
-                    leading: SizedBox(
-                      width: 22,
-                      child: Text(
-                        '${i + 1}',
-                        textAlign: TextAlign.center,
-                        style: ts(15, w: FontWeight.w700, color: c.sub),
-                      ),
+              HRow(
+                gap: 18,
+                children: [
+                  for (final (i, t) in list.take(10).indexed)
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        PosterCard(t, width: 128, onTap: () => openTitle(context, t.id), caption: caption(t), star: c.sub),
+                        Positioned(
+                          left: -8,
+                          bottom: 30,
+                          child: IgnorePointer(
+                            child: ExcludeSemantics(
+                              child: Text(
+                                '${i + 1}',
+                                style: hd(56, color: c.accentInk, ls: -.05, height: 1).copyWith(shadows: [Shadow(color: c.bg, blurRadius: 14)]),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    trailing: Rating(t.r.toStringAsFixed(1)),
-                  ),
-                )
+                ],
+              )
             else
               HRow(
                 children: [
@@ -247,7 +208,7 @@ class _SectionViewState extends State<_SectionView> {
                     PosterCard(
                       t,
                       width: sec.style == _Style.big ? 152 : 112,
-                      radius: sec.style == _Style.big ? 14 : 12,
+                      radius: kRPoster,
                       pop: sec.style == _Style.big,
                       onTap: () => openTitle(context, t.id),
                       caption: caption(t),

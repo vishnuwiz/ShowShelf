@@ -68,6 +68,8 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
         return ListView(
           padding: EdgeInsets.only(top: top + 20, bottom: 32),
           children: [
+            const BrandHeader(),
+            const SizedBox(height: 18),
             if (profile != null)
               px(
                 Row(
@@ -251,7 +253,6 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                       icons: const [I.moon, I.sun],
                       index: s.dark ? 0 : 1,
                       track: c.bg,
-                      radius: 14,
                       onTap: (i) => s.setDark(i == 0),
                     ),
                     const SizedBox(height: 18),

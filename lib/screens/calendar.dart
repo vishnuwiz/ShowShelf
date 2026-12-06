@@ -59,6 +59,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return ListView(
       padding: EdgeInsets.only(top: top + 20, bottom: 32),
       children: [
+        const BrandHeader(),
+        const SizedBox(height: 18),
         px(
           Row(
             children: [
@@ -74,7 +76,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
           Segmented(
             labels: const ['All releases', 'My shelf'],
             index: onlyShelf ? 1 : 0,
-            radius: 14,
             onTap: (i) => setState(() => onlyShelf = i == 1),
           ),
         ),

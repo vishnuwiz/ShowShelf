@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data.dart';
 import '../theme.dart';
 import 'art.dart';
+import 'brand_mark.dart';
 
 /// Inline stroke icons (24 grid). No emoji, no text glyphs.
 abstract final class I {
@@ -512,17 +513,80 @@ class H1 extends StatelessWidget {
 }
 
 class H2 extends StatelessWidget {
-  const H2(this.text, {super.key, this.top = 26, this.bottom = 12});
+  const H2(this.text, {super.key, this.top = 26, this.bottom = 12, this.action, this.onAction});
   final String text;
   final double top, bottom;
+
+  /// Optional trailing link, such as "See all".
+  final String? action;
+  final VoidCallback? onAction;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
-    child: Semantics(
+  Widget build(BuildContext context) {
+    final head = Semantics(
       header: true,
       child: Text(text, style: ts(17, w: FontWeight.w600, ls: -.01)),
-    ),
-  );
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
+      child: action == null
+          ? head
+          : Row(
+              children: [
+                Expanded(child: head),
+                Tap(
+                  press: false,
+                  onTap: onAction,
+                  child: SizedBox(
+                    height: 24,
+                    child: OverflowBox(
+                      maxHeight: 44,
+                      child: SizedBox(
+                        height: 44,
+                        child: Center(
+                          child: Text(action!, style: ts(14, w: FontWeight.w600, color: Ss.of(context).accentInk)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Logo, wordmark and optional round action buttons: the top of every main screen.
+class BrandHeader extends StatelessWidget {
+  const BrandHeader({super.key, this.actions = const []});
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    return px(
+      Row(
+        children: [
+          ExcludeSemantics(child: ShowShelfMark(width: 22, color: c.isDark ? kLime : c.accentInk)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: ExcludeSemantics(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: 'Show', style: TextStyle(color: c.text)),
+                    TextSpan(text: 'Shelf', style: TextStyle(color: c.accentInk)),
+                  ],
+                  style: hd(19),
+                ),
+              ),
+            ),
+          ),
+          for (final a in actions) ...[const SizedBox(width: 8), a],
+        ],
+      ),
+    );
+  }
 }
 
 /// Horizontal scroller that bleeds to the screen edges.
@@ -557,6 +621,34 @@ class PosterCard extends StatelessWidget {
   final Color? star; // star colour; null = no star
   final bool pop;
 
+  /// The score sits on the poster as a small dark chip, top left.
+  Widget _withRating(Widget poster) {
+    if (show.r <= 0) return poster;
+    return Stack(
+      children: [
+        poster,
+        Positioned(
+          left: 8,
+          top: 8,
+          child: ExcludeSemantics(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(color: const Color(0xB3101114), borderRadius: BorderRadius.circular(10)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Ic(I.star, size: 10, fill: true, stroke: 0, color: kLime),
+                  const SizedBox(width: 3),
+                  Text(show.r.toStringAsFixed(1), style: ts(11, w: FontWeight.w700, color: Colors.white, tab: true)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = Ss.of(context);
@@ -569,7 +661,7 @@ class PosterCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            pop ? Entrance(fx: Fx.pop, child: poster) : poster,
+            pop ? Entrance(fx: Fx.pop, child: _withRating(poster)) : _withRating(poster),
             const SizedBox(height: 8),
             Text(
               show.title,

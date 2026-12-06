@@ -105,7 +105,7 @@ class _DetailScaffoldState extends State<_DetailScaffold> {
                                 borderRadius: BorderRadius.circular(14),
                                 boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 28, offset: Offset(0, 10))],
                               ),
-                              child: Poster(t, width: widget.posterW, radius: 14),
+                              child: Poster(t, width: widget.posterW, radius: kRPoster + 2),
                             ),
                           ),
                           const SizedBox(width: 16),

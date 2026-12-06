@@ -68,6 +68,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return ListView(
       padding: EdgeInsets.only(top: top + 20, bottom: 32),
       children: [
+        const BrandHeader(),
+        const SizedBox(height: 18),
         px(
           Row(
             children: [
@@ -78,7 +80,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 child: Container(
                   height: 44,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: cardDeco(c, 14),
+                  decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(22), border: Border.all(color: c.cardEdge)),
                   child: Row(
                     children: [
                       Ic(I.sliders, size: 18, color: c.text),

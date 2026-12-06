@@ -7,3 +7,7 @@
 - Navigation: five tabs, active tab shows a lime-tinted pill behind the icon and a bold 11px label.
 - Motion: unchanged tokens (`kEase`, `kSpring`), all routed through `ms()` so reduced motion still collapses them to zero.
 - Behaviour, data, sync and routing are untouched: this is a styling pass over the shared kit, the nav bar and the Home header.
+
+## Screens
+- Every main screen starts with `BrandHeader` (mark, wordmark, round actions) and a Poppins title.
+- Posters show their score as a dark chip, top left. Discover: segmented All/Movies/Series/Anime, genre chips that open search, trending rails with large lime rank numerals.
