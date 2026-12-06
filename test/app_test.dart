@@ -1,9 +1,17 @@
+import 'dart:convert';
+
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:showshelf/auth_service.dart';
 import 'package:showshelf/data.dart';
 import 'package:showshelf/haptics.dart';
 import 'package:showshelf/main.dart';
+import 'package:showshelf/omdb.dart';
 import 'package:showshelf/profile.dart';
+import 'package:showshelf/review_store.dart';
 import 'package:showshelf/state.dart';
 import 'package:showshelf/theme.dart';
 import 'package:showshelf/tmdb.dart';
@@ -22,7 +30,7 @@ void phone(WidgetTester tester) {
 }
 
 /// Starts the app with [saved] as the person's library (empty when null) and a fake TMDB.
-Future<AppState> boot(WidgetTester tester, {Map<String, dynamic>? saved, Tmdb? tmdb}) async {
+Future<AppState> boot(WidgetTester tester, {Map<String, dynamic>? saved, Tmdb? tmdb, AppUser? user}) async {
   phone(tester);
   remoteShows.clear();
   addTearDown(remoteShows.clear);
@@ -32,7 +40,7 @@ Future<AppState> boot(WidgetTester tester, {Map<String, dynamic>? saved, Tmdb? t
   final s = AppState();
   if (saved != null) s.applyCloud(saved);
   addTearDown(s.dispose);
-  await tester.pumpWidget(ShowShelfApp(state: s, profile: tess));
+  await tester.pumpWidget(ShowShelfApp(state: s, profile: tess, user: user));
   await tester.pumpAndSettle();
   return s;
 }
@@ -42,6 +50,14 @@ Finder mainScroll() => find.byWidgetPredicate((w) => w is Scrollable && w.axisDi
 
 Future<void> tapTab(WidgetTester tester, String name) async {
   await tester.tap(find.text(name).last);
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls [f] into view, taps it and lets the screen settle.
+Future<void> tapSeen(WidgetTester tester, Finder f) async {
+  await tester.ensureVisible(f);
+  await tester.pumpAndSettle();
+  await tester.tap(f);
   await tester.pumpAndSettle();
 }
 
@@ -344,5 +360,147 @@ void main() {
     );
     await tester.pumpAndSettle(); // would time out if the reel kept turning
     expect(find.byType(ReelSpinner), findsOneWidget);
+  });
+
+  testWidgets('OMDb scores show on a title when a key is set, and not otherwise', (tester) async {
+    final before = Omdb.instance;
+    addTearDown(() => Omdb.instance = before);
+    Omdb.instance = Omdb(
+      key: 'k',
+      client: MockClient((_) async => http.Response(
+        jsonEncode({
+          'Response': 'True',
+          'imdbRating': '8.8',
+          'imdbVotes': '2,713,293',
+          'Ratings': [
+            {'Source': 'Rotten Tomatoes', 'Value': '87%'},
+            {'Source': 'Metacritic', 'Value': '74/100'},
+          ],
+        }),
+        200,
+      )),
+    );
+    await boot(tester, saved: savedLibrary());
+    await tapTab(tester, 'Discover');
+    await tester.tap(find.text('Alpha Movie').first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Scores'), 200, scrollable: mainScroll());
+    expect(find.bySemanticsLabel('IMDb 8.8 out of 10, 2,713,293 votes'), findsOneWidget);
+    expect(find.bySemanticsLabel('Rotten Tomatoes 87 percent'), findsOneWidget);
+    expect(find.bySemanticsLabel('Metacritic 74 out of 100'), findsOneWidget);
+    // All three tiles are the same height, whatever each one shows.
+    final heights = {
+      for (final l in ['IMDb 8.8 out of 10, 2,713,293 votes', 'Rotten Tomatoes 87 percent', 'Metacritic 74 out of 100']) tester.getSize(find.bySemanticsLabel(l)).height,
+    };
+    expect(heights, hasLength(1));
+  });
+
+  testWidgets('no OMDb key means no scores section', (tester) async {
+    final before = Omdb.instance;
+    addTearDown(() => Omdb.instance = before);
+    Omdb.instance = Omdb(key: '');
+    await boot(tester, saved: savedLibrary());
+    await tapTab(tester, 'Discover');
+    await tester.tap(find.text('Alpha Movie').first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Reviews'), 200, scrollable: mainScroll());
+    expect(find.text('Scores'), findsNothing);
+  });
+
+  testWidgets('write, edit and delete a ShowShelf review', (tester) async {
+    final store = FakeReviewStore([
+      UserReview(titleId: 'm100', uid: 'other', username: 'otto', displayName: 'Otto', avatar: 1, rating: 5, text: 'Otto loved it', createdAt: DateTime(2024, 1, 2)),
+    ]);
+    final before = ReviewStore.instance;
+    ReviewStore.instance = store;
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    await tapTab(tester, 'Discover');
+    await tapSeen(tester, find.text('Alpha Movie').first);
+    await tester.scrollUntilVisible(find.text('Reviews'), 200, scrollable: mainScroll());
+
+    await tapSeen(tester, find.text('ShowShelf').last);
+    expect(find.text('Otto loved it'), findsOneWidget);
+    expect(find.text('Write a review'), findsWidgets);
+
+    await tapSeen(tester, find.text('Write a review').last);
+    await tapSeen(tester, find.text('Post'));
+    expect(find.text('Write something first.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'My honest take');
+    await tapSeen(tester, find.bySemanticsLabel('Give 4 of 5 stars'));
+    await tapSeen(tester, find.text('Post'));
+    expect(store.items.where((r) => r.uid == 'me').single.text, 'My honest take');
+    expect(store.items.where((r) => r.uid == 'me').single.rating, 4);
+    expect(store.items.where((r) => r.uid == 'me').single.username, 'tester'); // from the profile
+    expect(find.text('My honest take'), findsOneWidget);
+    expect(find.text('Write a review'), findsNothing); // one review each; edit instead
+
+    await tapSeen(tester, find.text('Edit'));
+    await tester.enterText(find.byType(TextField), 'Changed my mind');
+    await tapSeen(tester, find.text('Save'));
+    expect(store.items.where((r) => r.uid == 'me'), hasLength(1));
+    expect(find.text('Changed my mind'), findsOneWidget);
+
+    await tapSeen(tester, find.text('Delete'));
+    await tapSeen(tester, find.text('Delete').last);
+    expect(store.items.where((r) => r.uid == 'me'), isEmpty);
+    expect(find.text('Write a review'), findsOneWidget);
+  });
+
+  testWidgets('a failed post keeps what was typed and says so', (tester) async {
+    final store = FakeReviewStore()..failSave = true;
+    final before = ReviewStore.instance;
+    ReviewStore.instance = store;
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    await tapTab(tester, 'Discover');
+    await tapSeen(tester, find.text('Alpha Movie').first);
+    await tester.scrollUntilVisible(find.text('Reviews'), 200, scrollable: mainScroll());
+    await tapSeen(tester, find.text('ShowShelf').last);
+    expect(find.text('No ShowShelf reviews yet. Be the first.'), findsOneWidget);
+    await tapSeen(tester, find.text('Write a review').last);
+    await tester.enterText(find.byType(TextField), 'Will not save');
+    await tapSeen(tester, find.text('Post'));
+    expect(find.text('Could not post your review. Check your connection and try again.'), findsOneWidget);
+    expect(find.text('Will not save'), findsOneWidget);
+  });
+
+  testWidgets('a movie shows TMDB reviews, long ones expand, and a title with none says so', (tester) async {
+    await boot(tester, saved: savedLibrary());
+    await tapTab(tester, 'Discover');
+    await tester.tap(find.text('Alpha Movie').first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Rae Reader'), 200, scrollable: mainScroll());
+    expect(find.text('Reviews'), findsOneWidget);
+    expect(find.text('Rae Reader'), findsOneWidget);
+    expect(find.text('3 Mar 2024'), findsOneWidget);
+    expect(find.text('Older Owen'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Read more'), 100, scrollable: mainScroll());
+    await tester.tap(find.text('Read more'));
+    await tester.pumpAndSettle();
+    expect(find.text('Show less'), findsOneWidget);
+    expect(find.text('Reviews are written by TMDB users and are not endorsed by ShowShelf.'), findsOneWidget);
+  });
+
+  testWidgets('a series with no reviews shows an empty state', (tester) async {
+    await boot(tester, saved: savedLibrary());
+    await tester.tap(find.text('Beta Series').first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('No reviews yet. TMDB has none for this title.'), 200, scrollable: mainScroll());
+    expect(find.text('Reviews'), findsOneWidget);
+  });
+
+  testWidgets('ShowShelf reviews explain when the Firestore rules are not published', (tester) async {
+    final store = FakeReviewStore()..failList = FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied');
+    final before = ReviewStore.instance;
+    ReviewStore.instance = store;
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    await tapTab(tester, 'Discover');
+    await tapSeen(tester, find.text('Alpha Movie').first);
+    await tester.scrollUntilVisible(find.text('Reviews'), 200, scrollable: mainScroll());
+    await tapSeen(tester, find.text('ShowShelf').last);
+    expect(find.textContaining('not switched on yet'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
   });
 }

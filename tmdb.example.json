@@ -1,3 +1,4 @@
 {
-  "TMDB_API_KEY": "paste-your-tmdb-key-here"
+  "TMDB_API_KEY": "paste-your-tmdb-key-here",
+  "OMDB_API_KEY": "paste-your-omdb-key-here"
 }

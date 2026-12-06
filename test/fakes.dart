@@ -7,6 +7,7 @@ import 'package:showshelf/auth_service.dart';
 import 'package:showshelf/cloud_store.dart';
 import 'package:showshelf/data.dart';
 import 'package:showshelf/profile.dart';
+import 'package:showshelf/review_store.dart';
 import 'package:showshelf/tmdb.dart';
 
 class FakeAuth implements AuthService {
@@ -181,6 +182,24 @@ Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log, List<Map<String, dynamic>> com
         };
       case '/movie/100':
         return {...movieJson(100, 'Alpha Movie', r: 8.1), 'runtime': 125, 'genres': [{'id': 18, 'name': 'Drama'}], 'credits': {'cast': [{'name': 'Ana Actor'}], 'crew': [{'job': 'Director', 'name': 'Dee Rector'}]}};
+      case '/movie/100/external_ids':
+        return {'imdb_id': 'tt0100100'};
+      case '/tv/200/external_ids':
+        return {'imdb_id': null};
+      case '/movie/100/reviews':
+        return {
+          'results': [
+            {
+              'author': 'Rae Reader',
+              'content': 'A wonderful film.\r\n\r\n\r\n\r\nWould watch again. ${'Long text. ' * 80}',
+              'created_at': '2024-03-03T10:00:00.000Z',
+              'url': 'https://www.themoviedb.org/review/1',
+              'author_details': {'rating': 8.0},
+            },
+            {'author': 'Older Owen', 'content': 'Fine.', 'created_at': '2023-01-01T10:00:00.000Z', 'author_details': {'rating': null}},
+            {'author': 'Blank', 'content': '   ', 'created_at': '2024-01-01T10:00:00.000Z'},
+          ],
+        };
       case '/movie/101':
         return {...movieJson(101, 'Gamma Movie'), 'runtime': 90, 'genres': [], 'credits': {'cast': [], 'crew': []}};
       case '/tv/200':
@@ -286,3 +305,42 @@ Map<String, dynamic> savedLibrary() => {
   'touched': {'t200': 2, 'm100': 1},
   'shows': {'t200': betaSeries.toJson(), 'm100': alphaMovie.toJson()},
 };
+
+/// ShowShelf reviews held in memory.
+class FakeReviewStore implements ReviewStore {
+  FakeReviewStore([List<UserReview> initial = const []]) : items = [...initial];
+  final List<UserReview> items;
+  bool failSave = false;
+
+  /// When set, listing throws this (a Firestore permission error, say).
+  Object? failList;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<List<UserReview>> list(String titleId) async {
+    final e = failList;
+    if (e != null) throw e;
+    return [for (final r in items) if (r.titleId == titleId) r];
+  }
+
+  @override
+  Future<void> save(UserReview r) async {
+    if (failSave) throw Exception('offline');
+    items.removeWhere((x) => x.titleId == r.titleId && x.uid == r.uid);
+    items.add(UserReview(
+      titleId: r.titleId,
+      uid: r.uid,
+      username: r.username,
+      displayName: r.displayName,
+      avatar: r.avatar,
+      rating: r.rating,
+      text: r.text,
+      createdAt: DateTime.now(),
+    ));
+  }
+
+  @override
+  Future<void> delete(String titleId, String uid) async => items.removeWhere((x) => x.titleId == titleId && x.uid == uid);
+}

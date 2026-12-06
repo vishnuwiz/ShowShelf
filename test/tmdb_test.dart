@@ -325,4 +325,52 @@ void main() {
     expect(t.catalogueError, isNull);
     expect(t.catalogue.map((r) => r.id), ['m700']);
   });
+
+  group('imdb id', () {
+    test('comes from external_ids and is kept for the session', () async {
+      final log = <Uri>[];
+      final t = fakeTmdb(log: log);
+      expect(await t.imdbId(alphaMovie), 'tt0100100');
+      await t.imdbId(alphaMovie);
+      expect(log, hasLength(1));
+    });
+
+    test('is null when TMDB has none, and for a title that is not from TMDB', () async {
+      final t = fakeTmdb();
+      expect(await t.imdbId(betaSeries), isNull);
+      expect(await Tmdb(key: '').imdbId(alphaMovie), isNull);
+    });
+  });
+
+  group('reviews', () {
+    test('reviews are tidied, newest first, and blank ones are dropped', () async {
+      final t = fakeTmdb();
+      final list = await t.reviews(alphaMovie);
+      expect(list.map((r) => r.author), ['Rae Reader', 'Older Owen']);
+      expect(list.first.rating, 8.0);
+      expect(list.first.content, startsWith('A wonderful film.\n\nWould watch again.'));
+      expect(list.last.rating, isNull);
+      expect(list.first.date!.year, 2024);
+    });
+
+    test('a title with no reviews gives an empty list, and a series uses the tv path', () async {
+      final log = <Uri>[];
+      final t = fakeTmdb(log: log);
+      expect(await t.reviews(betaSeries), isEmpty);
+      expect(log.single.path, '/3/tv/200/reviews');
+    });
+
+    test('reviews are cached for the session', () async {
+      final log = <Uri>[];
+      final t = fakeTmdb(log: log);
+      await t.reviews(alphaMovie);
+      await t.reviews(alphaMovie);
+      expect(log, hasLength(1));
+    });
+
+    test('reviews throw when TMDB cannot be reached, and there is no key', () async {
+      await expectLater(scriptedTmdb({}, down: () => true).reviews(alphaMovie), throwsA(isA<TmdbException>()));
+      await expectLater(Tmdb(key: '').reviews(alphaMovie), throwsA(isA<TmdbException>()));
+    });
+  });
 }
