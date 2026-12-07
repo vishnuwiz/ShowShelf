@@ -126,7 +126,8 @@ class StatsScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                 child: Semantics(
                   label: '${g.$1}, ${g.$2} percent of watch time',
-                  excludeSemantics: true,
+                  container: true,
+      excludeSemantics: true,
                   child: Column(
                     children: [
                       Row(
@@ -224,6 +225,7 @@ class _Chart extends StatelessWidget {
     final c = Ss.of(context);
     return Semantics(
       label: summary,
+      container: true,
       excludeSemantics: true,
       child: Container(padding: const EdgeInsets.fromLTRB(16, 16, 16, 14), decoration: cardDeco(c, kRCard), child: child),
     );
@@ -240,6 +242,7 @@ class _Total extends StatelessWidget {
     final detail = stats.activeDays == 0 ? 'Dates are recorded from now on' : '${stats.activeDays} ${stats.activeDays == 1 ? 'day' : 'days'} with something watched';
     return Semantics(
       label: 'Total watch time ${fmtMinutes(stats.totalMinutes)}. $detail.',
+      container: true,
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.all(20),
@@ -279,6 +282,7 @@ class _Tile extends StatelessWidget {
     final unit = value == 1 ? 'day' : 'days';
     return Semantics(
       label: '$label, $value $unit',
+      container: true,
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.all(16),
