@@ -67,6 +67,18 @@ List<WatchEvent> watchEvents(AppState s, int? Function(Show show, int season, in
   return out;
 }
 
+/// Cast members who appear in the most titles being watched or finished, with the number of titles.
+List<(String, int)> topActors(AppState s, {int limit = 6}) {
+  final count = <String, int>{};
+  for (final t in s.library) {
+    if (s.status[t.id] != 'completed' && s.status[t.id] != 'watching') continue;
+    for (final n in t.castNames.take(5)) {
+      count[n] = (count[n] ?? 0) + 1;
+    }
+  }
+  return (count.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(limit).map((e) => (e.key, e.value)).toList();
+}
+
 /// Days since 1970 for a calendar date, so consecutive days differ by exactly 1 whatever the clock changes.
 int _dayNumber(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
 

@@ -13,7 +13,7 @@
 - Posters show their score as a dark chip, top left. Discover: segmented All/Movies/Series/Anime, genre chips that open search, trending rails with large lime rank numerals.
 
 ## Settings
-- Profile keeps its inline Settings card (theme, haptics) and adds an "All settings" row that opens `SettingsScreen` (`lib/screens/settings.dart`).
+- Profile is a hero card (avatar, name, handle, joined, Edit, Settings button), one card with the four base numbers, a Watch stats card, Recently completed, and one Settings row that opens `SettingsScreen` (`lib/screens/settings.dart`). It has no charts: genre split, hours per month, streaks and most-watched actors are on the Stats screen (`lib/screens/stats.dart`). Theme, haptics and sign out are reached through Settings.
 - Settings is grouped rows on one card per group: Profile (edit), Account (`AccountSection`, unchanged), Look and feel (Appearance & motion), Data (Data & sync). Sub-screens push on the current tab, so the nav bar stays.
-- Appearance & motion reads and writes the same `AppState` values as Profile (`setDark`, `setHaptics`) and shows the device's reduced-motion setting read-only; Data & sync shows `AppState.hasUnsaved` and calls `flush()` on "Sync now".
+- Appearance & motion reads and writes `AppState` values (`setDark`, `setHaptics`) and shows the device's reduced-motion setting read-only; Data & sync shows `AppState.hasUnsaved` and calls `flush()` on "Sync now".
 - Icon tiles are neutral: lime stays on the primary action, progress and the active tab.

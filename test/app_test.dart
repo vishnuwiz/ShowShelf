@@ -230,21 +230,6 @@ void main() {
     expect(find.byType(CustomPaint), findsNothing);
   });
 
-  testWidgets('the haptic switch in Profile turns haptics off and saves it', (tester) async {
-    final s = await boot(tester, saved: savedLibrary());
-    await tapTab(tester, 'Profile');
-    await tester.scrollUntilVisible(find.text('Haptic feedback'), 300, scrollable: mainScroll());
-    expect(s.haptics, isTrue);
-    await tester.ensureVisible(find.byType(SsSwitch)); // the new header pushes it lower, keep it clear of the nav bar
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(SsSwitch)); // the only switch on the Profile screen
-    await tester.pumpAndSettle();
-    expect(s.haptics, isFalse);
-    expect(s.toCloud()['haptics'], isFalse);
-    expect(Haptics.on, isFalse);
-    Haptics.on = true; // static, so put it back for the other tests
-  });
-
   testWidgets('watchlist button, rating and TMDB recommendations on a movie', (tester) async {
     final s = await boot(tester, saved: savedLibrary());
     await tapTab(tester, 'Discover');
@@ -280,19 +265,21 @@ void main() {
     expect(find.text('No matches'), findsOneWidget);
   });
 
-  testWidgets('profile stats are worked out from the shelf, and the theme switches', (tester) async {
-    final s = await boot(tester, saved: savedLibrary());
+  testWidgets('profile shows the base numbers and leaves the charts to Watch stats', (tester) async {
+    await boot(tester, saved: savedLibrary());
     await tapTab(tester, 'Profile');
     expect(find.text('Episodes watched'), findsOneWidget);
     expect(find.text('4'), findsOneWidget); // four episodes of Beta Series
+    expect(find.text('Favourite genres'), findsNothing);
+    expect(find.text('Most-watched actors'), findsNothing);
+    expect(find.text('Haptic feedback'), findsNothing); // lives in Settings now
+
+    await tester.tap(find.text('Watch stats'));
+    await tester.pumpAndSettle();
+    expect(find.text('Genre split'), findsOneWidget);
     expect(find.text('Drama'), findsOneWidget);
+    expect(find.text('Most-watched actors'), findsOneWidget);
     expect(find.text('Ana Actor'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Light'), 300, scrollable: mainScroll());
-    await tester.ensureVisible(find.text('Light')); // clear of the tab bar
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Light'));
-    await tester.pumpAndSettle();
-    expect(s.dark, isFalse);
   });
 
   testWidgets('home offers random picks the person has not met, and shuffle draws again', (tester) async {

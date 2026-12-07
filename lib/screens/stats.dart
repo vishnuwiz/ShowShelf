@@ -21,6 +21,7 @@ class StatsScreen extends StatelessWidget {
     final c = Ss.of(context);
     final top = MediaQuery.paddingOf(context).top;
     final stats = computeStats(watchEvents(s, Tmdb.instance.minutesOf), now ?? DateTime.now());
+    final actors = topActors(s);
 
     return ListView(
       padding: EdgeInsets.only(top: top + 16, bottom: 32),
@@ -96,6 +97,26 @@ class StatsScreen extends StatelessWidget {
                   ),
                 ),
               ),
+          ],
+          if (actors.isNotEmpty) ...[
+            const H2('Most-watched actors'),
+            HRow(
+              children: [
+                for (final (i, a) in actors.indexed)
+                  SizedBox(
+                    width: 92,
+                    child: Column(
+                      children: [
+                        Avatar(a.$1, color: hsl(i * 70 + 200, 35, 32)),
+                        const SizedBox(height: 8),
+                        Text(a.$1, textAlign: TextAlign.center, style: ts(13, w: FontWeight.w600, height: 1.25)),
+                        const SizedBox(height: 2),
+                        Text('${a.$2} ${a.$2 == 1 ? 'title' : 'titles'}', style: ts(12, color: c.sub)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ],
           if (stats.undatedMinutes > 0)
             Padding(

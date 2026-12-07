@@ -56,10 +56,10 @@ Future<void> openDelete(WidgetTester tester, {AppUser? user}) async {
   await tester.tap(find.text('Profile').last);
   await tester.pumpAndSettle();
   final scroller = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last;
-  await tester.scrollUntilVisible(find.text('All settings'), 300, scrollable: scroller);
-  await tester.ensureVisible(find.text('All settings'));
+  await tester.scrollUntilVisible(find.text('Settings'), 300, scrollable: scroller);
+  await tester.ensureVisible(find.text('Settings'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('All settings'));
+  await tester.tap(find.text('Settings'));
   await tester.pumpAndSettle();
   await tester.scrollUntilVisible(find.text('Delete account'), 300, scrollable: scroller);
   await tester.ensureVisible(find.text('Delete account'));
