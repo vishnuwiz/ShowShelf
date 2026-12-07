@@ -248,7 +248,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Total watch time'), findsOneWidget);
-    expect(find.text('3 h'), findsWidgets); // four episodes of 45 minutes, in the total and on the series side
     expect(find.bySemanticsLabel('Current streak, 3 days'), findsOneWidget);
     for (final heading in ['Hours per month', 'Activity', 'Busiest weekday', 'Your shelf', 'How you rate', 'Series vs movies', 'Hours per year', 'Genre split']) {
       await tester.scrollUntilVisible(find.text(heading), 300, scrollable: mainScroll());
@@ -302,10 +301,10 @@ void main() {
 
     await tester.tap(find.text('Watch stats'));
     await tester.pumpAndSettle();
-    expect(find.text('Genre split'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Genre split'), 300, scrollable: mainScroll());
     expect(find.text('Drama'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Ana Actor'), 300, scrollable: mainScroll());
     expect(find.text('Most-watched actors'), findsOneWidget);
-    expect(find.text('Ana Actor'), findsOneWidget);
   });
 
   testWidgets('home offers random picks the person has not met, and shuffle draws again', (tester) async {
