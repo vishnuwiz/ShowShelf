@@ -25,6 +25,7 @@ abstract final class I {
   static const bell = '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>';
   static const check = '<path d="M5 12.5l4.5 4.5L19 7"/>';
   static const bookmark = '<path d="M7 4h10v16l-5-3.5L7 20z"/>';
+  static const flame = '<path d="M12 3c.5 3 4 5 4 9.5a4 4 0 0 1-8 0c0-2 1-3.2 2-4 0 1.5.5 2 1 2C11 8 11 5.5 12 3z"/>';
   static const star = '<path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/>';
   static const plus = '<path d="M12 5v14M5 12h14"/>';
   static const back = '<path d="m15 5-7 7 7 7"/>';

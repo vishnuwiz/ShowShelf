@@ -230,6 +230,32 @@ void main() {
     expect(find.byType(CustomPaint), findsNothing);
   });
 
+  testWidgets('Watch stats draws its charts from dated watching', (tester) async {
+    final handle = tester.ensureSemantics();
+    addTearDown(handle.dispose);
+    final now = DateTime.now();
+    int ago(int days) => DateTime(now.year, now.month, now.day - days, 12).millisecondsSinceEpoch;
+    await boot(
+      tester,
+      saved: {
+        ...savedLibrary(),
+        'ratings': {'t200': 4},
+        'watchedAt': {'t200-1-1': ago(0), 't200-1-2': ago(1), 't200-1-3': ago(2), 't200-2-1': ago(40)},
+      },
+    );
+    await tapTab(tester, 'Profile');
+    await tester.tap(find.text('Watch stats'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Total watch time'), findsOneWidget);
+    expect(find.text('3 h'), findsWidgets); // four episodes of 45 minutes, in the total and on the series side
+    expect(find.bySemanticsLabel('Current streak, 3 days'), findsOneWidget);
+    for (final heading in ['Hours per month', 'Activity', 'Busiest weekday', 'Your shelf', 'How you rate', 'Series vs movies', 'Hours per year', 'Genre split']) {
+      await tester.scrollUntilVisible(find.text(heading), 300, scrollable: mainScroll());
+      expect(find.text(heading), findsOneWidget, reason: heading);
+    }
+  });
+
   testWidgets('watchlist button, rating and TMDB recommendations on a movie', (tester) async {
     final s = await boot(tester, saved: savedLibrary());
     await tapTab(tester, 'Discover');

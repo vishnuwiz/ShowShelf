@@ -76,4 +76,32 @@ void main() {
     s.setStatus('a', 'plan');
     expect(s.watchedAt.containsKey('a'), isFalse);
   });
+
+  test('weekday totals, 13 weeks of activity, years and the film/series split', () {
+    // now is Monday 7 December 2026
+    final st = computeStats([
+      ev(_drama, 100, DateTime(2026, 12, 7)), // Monday, today
+      ev(_drama, 40, DateTime(2026, 12, 5)), // Saturday
+      ev(_comedy, 60, DateTime(2025, 6, 1)), // Sunday, last year
+      ev(_drama, 25, null),
+    ], now);
+    expect(st.weekdayMinutes, [100, 0, 0, 0, 0, 40, 60]);
+    expect(st.activity, hasLength(13));
+    expect(st.activity.every((w) => w.length == 7), isTrue);
+    expect(st.activity.last, [100, -1, -1, -1, -1, -1, -1]); // this week: Monday done, the rest still to come
+    expect(st.activity[11][5], 40); // Saturday 5 December
+    expect(st.years, [(2025, 60), (2026, 140)]);
+    expect(st.movieMinutes, 225); // the fixtures are both films
+    expect(st.seriesMinutes, 0);
+    expect(computeStats(const [], now).years, isEmpty);
+  });
+
+  test('shelf counts follow the library tabs and ratings are counted per star', () {
+    final s = AppState();
+    addTearDown(s.dispose);
+    s.status.addAll({'a': 'completed', 'b': 'completed', 'c': 'plan', 'd': 'dropped'});
+    s.ratings.addAll({'a': 5, 'b': 5, 'c': 2});
+    expect(shelfCounts(s).map((r) => r.$3), [2, 0, 1, 0, 1]);
+    expect(ratingCounts(s), [0, 1, 0, 0, 2]);
+  });
 }

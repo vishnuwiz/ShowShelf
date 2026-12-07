@@ -26,6 +26,11 @@ class WatchStats {
     required this.currentStreak,
     required this.longestStreak,
     required this.activeDays,
+    required this.weekdayMinutes,
+    required this.activity,
+    required this.years,
+    required this.movieMinutes,
+    required this.seriesMinutes,
   });
 
   /// The last 12 months, oldest first, ending with the current month.
@@ -43,6 +48,18 @@ class WatchStats {
 
   /// Distinct days with something watched.
   final int activeDays;
+
+  /// Dated watch time by day of the week, Monday first.
+  final List<int> weekdayMinutes;
+
+  /// The last 13 weeks, oldest first, each Monday to Sunday: minutes watched that day, or -1 for a day that has not happened yet.
+  final List<List<int>> activity;
+
+  /// Dated watch time by year, oldest first, from the first year with anything dated to this one (at most 5 years).
+  final List<(int, int)> years;
+
+  /// All watch time split into films and everything else.
+  final int movieMinutes, seriesMinutes;
 
   int get undatedMinutes => totalMinutes - datedMinutes;
   bool get isEmpty => totalMinutes == 0 && activeDays == 0;
@@ -87,15 +104,23 @@ WatchStats computeStats(Iterable<WatchEvent> events, DateTime now) {
   final perMonth = {for (final m in months) m.year * 12 + m.month: 0};
   final days = <int>{};
   final genre = <String, int>{};
-  var total = 0, dated = 0;
+  final dayMinutes = <int, int>{};
+  final weekdays = List.filled(7, 0);
+  final yearMinutes = <int, int>{};
+  var total = 0, dated = 0, movieMin = 0;
 
   for (final e in events) {
     total += e.minutes;
+    if (e.show.isMovie) movieMin += e.minutes;
     if (e.show.genre.isNotEmpty) genre[e.show.genre] = (genre[e.show.genre] ?? 0) + e.minutes;
     final w = e.when;
     if (w == null) continue;
     dated += e.minutes;
-    days.add(_dayNumber(w));
+    final dn = _dayNumber(w);
+    days.add(dn);
+    dayMinutes[dn] = (dayMinutes[dn] ?? 0) + e.minutes;
+    weekdays[w.weekday - 1] += e.minutes;
+    yearMinutes[w.year] = (yearMinutes[w.year] ?? 0) + e.minutes;
     final key = w.year * 12 + w.month;
     if (perMonth.containsKey(key)) perMonth[key] = perMonth[key]! + e.minutes;
   }
@@ -116,6 +141,14 @@ WatchStats computeStats(Iterable<WatchEvent> events, DateTime now) {
     }
   }
 
+  final thisMonday = today - (now.weekday - 1);
+  final activity = [
+    for (var wk = 12; wk >= 0; wk--)
+      [for (var d = 0; d < 7; d++) thisMonday - wk * 7 + d > today ? -1 : (dayMinutes[thisMonday - wk * 7 + d] ?? 0)],
+  ];
+  final firstYear = yearMinutes.keys.isEmpty ? now.year : yearMinutes.keys.reduce((a, b) => a < b ? a : b);
+  final years = [for (var y = (now.year - 4 > firstYear ? now.year - 4 : firstYear); y <= now.year; y++) (y, yearMinutes[y] ?? 0)];
+
   final genreMinutes = genre.values.fold(0, (a, b) => a + b);
   final genres = genreMinutes == 0
       ? <(String, int)>[]
@@ -129,7 +162,27 @@ WatchStats computeStats(Iterable<WatchEvent> events, DateTime now) {
     currentStreak: current,
     longestStreak: longest,
     activeDays: days.length,
+    weekdayMinutes: weekdays,
+    activity: activity,
+    years: yearMinutes.isEmpty ? const [] : years,
+    movieMinutes: movieMin,
+    seriesMinutes: total - movieMin,
   );
+}
+
+/// Titles on the shelf by status, in the order the Library tabs list them.
+List<(String, String, int)> shelfCounts(AppState s) {
+  const order = [('completed', 'Completed'), ('watching', 'Watching'), ('plan', 'Planned'), ('onhold', 'On hold'), ('dropped', 'Dropped')];
+  return [for (final (key, label) in order) (key, label, s.status.values.where((v) => v == key).length)];
+}
+
+/// How many titles were given 1, 2, 3, 4 and 5 stars.
+List<int> ratingCounts(AppState s) {
+  final out = List.filled(5, 0);
+  for (final r in s.ratings.values) {
+    if (r >= 1 && r <= 5) out[r - 1]++;
+  }
+  return out;
 }
 
 /// "45 min", "3.5 h", "12 h".
