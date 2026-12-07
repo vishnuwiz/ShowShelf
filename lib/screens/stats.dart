@@ -215,10 +215,9 @@ class _Head extends StatelessWidget {
 
 /// A chart card with one spoken summary instead of its many small parts.
 class _Chart extends StatelessWidget {
-  const _Chart({required this.summary, required this.child, this.padding = const EdgeInsets.fromLTRB(16, 16, 16, 14)});
+  const _Chart({required this.summary, required this.child});
   final String summary;
   final Widget child;
-  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
@@ -226,7 +225,7 @@ class _Chart extends StatelessWidget {
     return Semantics(
       label: summary,
       excludeSemantics: true,
-      child: Container(padding: padding, decoration: cardDeco(c, kRCard), child: child),
+      child: Container(padding: const EdgeInsets.fromLTRB(16, 16, 16, 14), decoration: cardDeco(c, kRCard), child: child),
     );
   }
 }
