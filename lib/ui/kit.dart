@@ -30,6 +30,7 @@ abstract final class I {
   static const back = '<path d="m15 5-7 7 7 7"/>';
   static const chevR = '<path d="m9 5 7 7-7 7"/>';
   static const x = '<path d="m6 6 12 12M18 6 6 18"/>';
+  static const trash = '<path d="M4 7h16M10 11v6m4-6v6M6 7l1 12h10l1-12M9 7V4h6v3"/>';
   static const sliders = '<path d="M4 8h9m4 0h3M4 16h3m4 0h9M15 6v4M9 14v4"/>';
   static const list = '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>';
   static const grid =

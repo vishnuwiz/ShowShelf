@@ -38,6 +38,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// When each title was last changed (ms since epoch), for "recent" ordering.
   final Map<String, int> touched = {};
 
+  /// When each watched episode (by [epKey]) and each completed film (by id) was marked, ms since
+  /// epoch. Titles marked before dates were recorded have no entry, so the stats leave them out of
+  /// months and streaks.
+  final Map<String, int> watchedAt = {};
+
   // Home "continue watching"
   bool marking = false;
 
@@ -107,8 +112,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Call after every change worth keeping. Saves once, shortly after the
   /// last change, so a burst of taps costs a single write.
+  /// True while the account is being deleted, so nothing is written back online.
+  bool _savingPaused = false;
+  void pauseSaving() {
+    _savingPaused = true;
+    _saveTimer?.cancel();
+  }
+
+  void resumeSaving() => _savingPaused = false;
+
   void _changed() {
-    if (cloud == null) return;
+    if (cloud == null || _savingPaused) return;
     _dirty = true;
     if (!_ready) return;
     _saveTimer?.cancel();
@@ -121,7 +135,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   /// Saves right now if there is anything unsaved.
   Future<void> flush() async {
     final c = cloud;
-    if (c == null || !_dirty) return;
+    if (c == null || !_dirty || _savingPaused) return;
     _saveTimer?.cancel();
     _dirty = false;
     try {
@@ -157,6 +171,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       'reminders': (reminders.toList()..sort()),
       'recents': List<String>.of(recents),
       'touched': Map<String, int>.of(touched),
+      'watchedAt': Map<String, int>.of(watchedAt),
       // Searched titles in the library, so they can be shown again after a restart.
       'shows': {
         for (final t in remoteShows.values)
@@ -203,6 +218,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     touched
       ..clear()
       ..addAll({for (final e in map(d['touched']).entries) if (known.contains(e.key) && e.value is num) e.key: (e.value as num).toInt()});
+    watchedAt
+      ..clear()
+      ..addAll({
+        for (final e in map(d['watchedAt']).entries)
+          if (e.value is num && (watched.contains(e.key) || status[e.key] == 'completed')) e.key: (e.value as num).toInt(),
+      });
   }
 
   // ---- derived ----
@@ -272,6 +293,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   void _touch(String id) => touched[id] = DateTime.now().millisecondsSinceEpoch;
 
+  /// Records when [key] (an [epKey], or a film's id) was marked watched.
+  void _stamp(String key) => watchedAt[key] = DateTime.now().millisecondsSinceEpoch;
+
   void showToast(String msg) {
     _toastTimer?.cancel();
     _set(() => toast = msg);
@@ -320,6 +344,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _set(() => marking = true);
     _later(const Duration(milliseconds: 1200), () {
       watched.add(epKey(id, nx.s, nx.e));
+      _stamp(epKey(id, nx.s, nx.e));
       _touch(id);
       _changed();
       marking = false;
@@ -332,7 +357,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       final k = epKey(id, s, e);
       if (!watched.remove(k)) {
         watched.add(k);
+        _stamp(k);
         if (!_checkSeasonDone(id, s)) Haptics.light();
+      } else {
+        watchedAt.remove(k);
       }
       _touch(id);
     });
@@ -342,7 +370,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void markSeason(String id, int s) {
     _set(() {
       for (var e = 1; e <= byId(id).seasons[s - 1]; e++) {
-        watched.add(epKey(id, s, e));
+        if (watched.add(epKey(id, s, e))) _stamp(epKey(id, s, e));
       }
       status.putIfAbsent(id, () => 'watching');
       _touch(id);
@@ -358,6 +386,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       } else {
         status[id] = v;
       }
+      if (remoteShows[id]?.isMovie == true) {
+        status[id] == 'completed' ? _stamp(id) : watchedAt.remove(id);
+      }
       _touch(id);
     });
     _changed();
@@ -367,6 +398,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final adding = status[id] != 'plan';
     _set(() {
       adding ? status[id] = 'plan' : status.remove(id);
+      watchedAt.remove(id); // a film moved back to the watchlist is no longer watched
       _touch(id);
     });
     _changed();

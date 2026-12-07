@@ -114,6 +114,24 @@ class _ShowShelfRootState extends State<ShowShelfRoot> {
     await widget.auth.signOut();
   }
 
+  /// Removes the person's reviews, profile, username and library, then the account itself.
+  /// Each step can be repeated, so a failed attempt can simply be tried again.
+  Future<void> _deleteAccount({String? password}) async {
+    final user = _user, app = _app;
+    if (user == null || app == null) return;
+    await widget.auth.reauthenticate(password: password);
+    app.pauseSaving();
+    try {
+      await ReviewStore.instance.deleteAllBy(user.uid);
+      await _profiles?.delete();
+      await app.cloud?.delete();
+      await widget.auth.deleteAccount();
+    } catch (e) {
+      app.resumeSaving();
+      rethrow;
+    }
+  }
+
   @override
   void dispose() {
     unawaited(_sub?.cancel());
@@ -129,6 +147,7 @@ class _ShowShelfRootState extends State<ShowShelfRoot> {
     auth: widget.auth,
     user: _user,
     signOut: _signOut,
+    deleteAccount: _deleteAccount,
     profile: _profile,
     profiles: _profiles,
     profileLoading: _profileLoading,
@@ -146,6 +165,7 @@ class ShowShelfApp extends StatelessWidget {
     this.auth,
     this.user,
     this.signOut,
+    this.deleteAccount,
     this.profile,
     this.profiles,
     this.profileLoading = false,
@@ -162,6 +182,7 @@ class ShowShelfApp extends StatelessWidget {
   final AuthService? auth;
   final AppUser? user;
   final Future<void> Function()? signOut;
+  final Future<void> Function({String? password})? deleteAccount;
   final Profile? profile;
   final ProfileStore? profiles;
   final bool profileLoading, profileFailed;
@@ -175,6 +196,7 @@ class ShowShelfApp extends StatelessWidget {
       user: user,
       auth: auth,
       signOut: signOut,
+      deleteAccount: deleteAccount,
       profile: profile,
       profiles: profiles,
       setProfile: setProfile,

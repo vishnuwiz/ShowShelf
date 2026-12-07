@@ -72,6 +72,19 @@ class FakeAuth implements AuthService {
     calls.add('signOut');
     _set(null);
   }
+
+  @override
+  Future<void> reauthenticate({String? password}) async {
+    calls.add('reauth $password');
+    _maybeFail();
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    calls.add('deleteAccount');
+    _maybeFail();
+    _set(null);
+  }
 }
 
 class NullCloud implements CloudStore {
@@ -80,6 +93,9 @@ class NullCloud implements CloudStore {
 
   @override
   Future<void> save(Map<String, dynamic> data) async {}
+
+  @override
+  Future<void> delete() async {}
 }
 
 /// Profiles kept in memory. Usernames in [taken] belong to someone else.
@@ -106,6 +122,14 @@ class FakeProfiles implements ProfileStore {
     saves.add((profile, previous));
     saved = profile;
   }
+
+  bool deleted = false;
+
+  @override
+  Future<void> delete() async {
+    deleted = true;
+    saved = null;
+  }
 }
 
 /// A library document that never arrives, to hold the app in its loading state.
@@ -115,6 +139,9 @@ class NeverCloud implements CloudStore {
 
   @override
   Future<void> save(Map<String, dynamic> data) async {}
+
+  @override
+  Future<void> delete() async {}
 }
 
 // ---- TMDB fixtures (test data only; the app ships none) ----
@@ -200,6 +227,30 @@ Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log, List<Map<String, dynamic>> com
             {'author': 'Blank', 'content': '   ', 'created_at': '2024-01-01T10:00:00.000Z'},
           ],
         };
+      case '/movie/100/watch/providers':
+        return {
+          'results': {
+            'US': {
+              'link': 'https://www.themoviedb.org/movie/100/watch',
+              'flatrate': [
+                {'provider_id': 8, 'provider_name': 'Netflix', 'logo_path': '/n.jpg'},
+              ],
+              'rent': [
+                {'provider_id': 2, 'provider_name': 'Apple TV', 'logo_path': '/a.jpg'},
+              ],
+              'buy': [
+                {'provider_id': 2, 'provider_name': 'Apple TV', 'logo_path': '/a.jpg'},
+              ],
+            },
+            'IN': {
+              'flatrate': [
+                {'provider_id': 122, 'provider_name': 'Hotstar', 'logo_path': '/h.jpg'},
+              ],
+            },
+          },
+        };
+      case '/tv/200/watch/providers':
+        return {'results': {}};
       case '/movie/101':
         return {...movieJson(101, 'Gamma Movie'), 'runtime': 90, 'genres': [], 'credits': {'cast': [], 'crew': []}};
       case '/tv/200':
@@ -254,6 +305,17 @@ Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log, List<Map<String, dynamic>> com
     }),
   );
 }
+
+/// A TMDB client that answers each path in [routes] with that JSON, and with an error while [down] says so.
+Tmdb scriptedTmdb(Map<String, Object> routes, {bool Function()? down}) => Tmdb(
+  key: 'testkey',
+  client: MockClient((req) async {
+    if (down?.call() ?? false) return http.Response('{}', 503);
+    final path = req.url.path.replaceFirst('/3', '');
+    final body = routes[path];
+    return body == null ? http.Response('{}', 404) : http.Response(jsonEncode(body), 200);
+  }),
+);
 
 /// Titles as they are after TMDB details have loaded, the way a saved library restores them.
 const alphaMovie = Show(
@@ -343,4 +405,7 @@ class FakeReviewStore implements ReviewStore {
 
   @override
   Future<void> delete(String titleId, String uid) async => items.removeWhere((x) => x.titleId == titleId && x.uid == uid);
+
+  @override
+  Future<void> deleteAllBy(String uid) async => items.removeWhere((x) => x.uid == uid);
 }

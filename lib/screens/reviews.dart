@@ -260,7 +260,9 @@ class _FeedTabState extends State<_FeedTab> {
             if (loading)
               for (var i = 0; i < 2; i++) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 10), child: Shimmer(width: null, height: 120, radius: 18))
             else if (snap.hasError)
-              _ErrorCard(snap.error, onRetry: () => setState(() => _future = widget.load()))
+              _ErrorCard(snap.error, onRetry: () => setState(() {
+                _future = widget.load();
+              }))
             else if (list.isEmpty)
               px(
                 Container(
@@ -439,7 +441,9 @@ class _ShelfTabState extends State<_ShelfTab> {
   bool _writing = false;
   int _shown = 3;
 
-  void _reload() => setState(() => _future = ReviewStore.instance.list(widget.show.id));
+  void _reload() => setState(() {
+    _future = ReviewStore.instance.list(widget.show.id);
+  });
 
   Future<void> _delete(UserReview mine) async {
     final c = Ss.of(context);
@@ -505,8 +509,8 @@ class _ShelfTabState extends State<_ShelfTab> {
                   child: _writing
                       ? _Composer(
                           show: widget.show,
-                          uid: uid!,
-                          profile: profile!,
+                          uid: uid,
+                          profile: profile,
                           onCancel: () => setState(() => _writing = false),
                           onSaved: () {
                             setState(() => _writing = false);

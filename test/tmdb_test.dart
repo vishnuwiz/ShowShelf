@@ -373,4 +373,38 @@ void main() {
       await expectLater(Tmdb(key: '').reviews(alphaMovie), throwsA(isA<TmdbException>()));
     });
   });
+
+  group('watch providers', () {
+    test('groups services by how to watch and drops repeats within a group', () async {
+      final t = fakeTmdb();
+      final us = await t.providers(alphaMovie, 'us');
+      expect(us.region, 'US');
+      expect(us.stream.map((p) => p.name), ['Netflix']);
+      expect(us.rent.map((p) => p.name), ['Apple TV']);
+      expect(us.buy.map((p) => p.name), ['Apple TV']);
+      expect(us.free, isEmpty);
+      expect(us.stream.single.logo, 'https://image.tmdb.org/t/p/w92/n.jpg');
+    });
+
+    test('uses the country asked for, and is empty where TMDB has nothing', () async {
+      final t = fakeTmdb();
+      expect((await t.providers(alphaMovie, 'IN')).stream.map((p) => p.name), ['Hotstar']);
+      expect((await t.providers(alphaMovie, 'JP')).isEmpty, isTrue);
+      expect((await t.providers(betaSeries, 'US')).isEmpty, isTrue);
+    });
+
+    test('asks once per title, whatever the country, and a series uses the tv path', () async {
+      final log = <Uri>[];
+      final t = fakeTmdb(log: log);
+      await t.providers(alphaMovie, 'US');
+      await t.providers(alphaMovie, 'IN');
+      await t.providers(betaSeries, 'US');
+      expect(log.map((u) => u.path), ['/3/movie/100/watch/providers', '/3/tv/200/watch/providers']);
+    });
+
+    test('throws when TMDB cannot be reached, and there is no key', () async {
+      await expectLater(scriptedTmdb({}, down: () => true).providers(alphaMovie, 'US'), throwsA(isA<TmdbException>()));
+      await expectLater(Tmdb(key: '').providers(alphaMovie, 'US'), throwsA(isA<TmdbException>()));
+    });
+  });
 }

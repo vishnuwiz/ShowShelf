@@ -15,4 +15,7 @@ class FirestoreStore implements CloudStore {
 
   @override
   Future<void> save(Map<String, dynamic> data) => _doc.set({...data, 'updatedAt': FieldValue.serverTimestamp()});
+
+  @override
+  Future<void> delete() => _doc.delete();
 }

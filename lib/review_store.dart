@@ -72,6 +72,9 @@ abstract class ReviewStore {
   Future<void> save(UserReview review);
 
   Future<void> delete(String titleId, String uid);
+
+  /// Removes every review written by [uid], as part of deleting the account.
+  Future<void> deleteAllBy(String uid);
 }
 
 class NoReviewStore implements ReviewStore {
@@ -84,6 +87,8 @@ class NoReviewStore implements ReviewStore {
   Future<void> save(UserReview review) async {}
   @override
   Future<void> delete(String titleId, String uid) async {}
+  @override
+  Future<void> deleteAllBy(String uid) async {}
 }
 
 class FirestoreReviewStore implements ReviewStore {
@@ -120,4 +125,16 @@ class FirestoreReviewStore implements ReviewStore {
 
   @override
   Future<void> delete(String titleId, String uid) => _col.doc('${titleId}_$uid').delete();
+
+  @override
+  Future<void> deleteAllBy(String uid) async {
+    final snap = await _col.where('uid', isEqualTo: uid).get();
+    for (var i = 0; i < snap.docs.length; i += 400) {
+      final batch = _db.batch();
+      for (final d in snap.docs.skip(i).take(400)) {
+        batch.delete(d.reference);
+      }
+      await batch.commit();
+    }
+  }
 }

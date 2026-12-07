@@ -182,6 +182,34 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                     ],
                   ),
                 ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                child: Tap(
+                  label: 'Watch stats. Hours per month, genre split and streaks',
+                  onTap: () => openStats(context),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 56),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: cardDeco(c, 18),
+                    child: Row(
+                      children: [
+                        Ic(I.trend, size: 22, color: c.text),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Watch stats', style: ts(16, w: FontWeight.w600)),
+                              Text('Hours per month, genres, streaks', style: ts(13, color: c.sub)),
+                            ],
+                          ),
+                        ),
+                        Ic(I.chevR, size: 20, color: c.sub),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
               if (st.genres.isNotEmpty) ...[
                 const H2('Favourite genres', top: 24),
                 for (final (i, g) in st.genres.indexed)
