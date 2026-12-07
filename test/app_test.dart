@@ -288,6 +288,8 @@ void main() {
     expect(find.text('Drama'), findsOneWidget);
     expect(find.text('Ana Actor'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Light'), 300, scrollable: mainScroll());
+    await tester.ensureVisible(find.text('Light')); // clear of the tab bar
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
     expect(s.dark, isFalse);

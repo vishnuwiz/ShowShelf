@@ -439,7 +439,9 @@ class _ShelfTabState extends State<_ShelfTab> {
   bool _writing = false;
   int _shown = 3;
 
-  void _reload() => setState(() => _future = ReviewStore.instance.list(widget.show.id));
+  void _reload() => setState(() {
+    _future = ReviewStore.instance.list(widget.show.id);
+  });
 
   Future<void> _delete(UserReview mine) async {
     final c = Ss.of(context);
