@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../account.dart';
 import '../auth_service.dart';
 import '../theme.dart';
-import '../ui/kit.dart';
 import 'login.dart';
 
 /// Red for the delete action, readable on both themes.

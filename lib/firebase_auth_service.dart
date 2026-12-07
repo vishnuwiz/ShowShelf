@@ -48,7 +48,7 @@ class FirebaseAuthService implements AuthService {
   @override
   Future<void> reauthenticate({String? password}) => _run(() async {
     final user = _auth.currentUser;
-    if (user == null || user.isAnonymous) return;
+    if (user == null || user.isAnonymous) return null;
     if (user.providerData.any((p) => p.providerId == 'password')) {
       return user.reauthenticateWithCredential(EmailAuthProvider.credential(email: user.email ?? '', password: password ?? ''));
     }

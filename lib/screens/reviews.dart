@@ -505,8 +505,8 @@ class _ShelfTabState extends State<_ShelfTab> {
                   child: _writing
                       ? _Composer(
                           show: widget.show,
-                          uid: uid!,
-                          profile: profile!,
+                          uid: uid,
+                          profile: profile,
                           onCancel: () => setState(() => _writing = false),
                           onSaved: () {
                             setState(() => _writing = false);

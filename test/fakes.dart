@@ -306,6 +306,17 @@ Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log, List<Map<String, dynamic>> com
   );
 }
 
+/// A TMDB client that answers each path in [routes] with that JSON, and with an error while [down] says so.
+Tmdb scriptedTmdb(Map<String, Object> routes, {bool Function()? down}) => Tmdb(
+  key: 'testkey',
+  client: MockClient((req) async {
+    if (down?.call() ?? false) return http.Response('{}', 503);
+    final path = req.url.path.replaceFirst('/3', '');
+    final body = routes[path];
+    return body == null ? http.Response('{}', 404) : http.Response(jsonEncode(body), 200);
+  }),
+);
+
 /// Titles as they are after TMDB details have loaded, the way a saved library restores them.
 const alphaMovie = Show(
   id: 'm100',

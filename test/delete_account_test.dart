@@ -8,11 +8,10 @@ import 'package:showshelf/main.dart';
 import 'package:showshelf/review_store.dart';
 import 'package:showshelf/screens/login.dart';
 import 'package:showshelf/tmdb.dart';
-import 'package:showshelf/ui/kit.dart';
 
 import 'fakes.dart';
 
-class _Cloud implements CloudStore {
+class CloudProbe implements CloudStore {
   bool deleted = false;
   int saves = 0;
 
@@ -30,8 +29,8 @@ UserReview review(String uid) => UserReview(titleId: 'm100', uid: uid, username:
 
 late FakeAuth auth;
 late FakeProfiles profiles;
-late _Cloud cloud;
 late FakeReviewStore reviews;
+late CloudProbe cloud;
 
 /// Signed in with an email account, on Settings with the Delete account row on screen.
 Future<void> openDelete(WidgetTester tester, {AppUser? user}) async {
@@ -50,7 +49,7 @@ Future<void> openDelete(WidgetTester tester, {AppUser? user}) async {
 
   auth = FakeAuth(user ?? const AppUser(uid: 'u1', email: 'tess@example.com', hasPassword: true));
   profiles = FakeProfiles.ready();
-  cloud = _Cloud();
+  cloud = CloudProbe();
   await tester.pumpWidget(ShowShelfRoot(auth: auth, storeFor: (_) => cloud, profileFor: (_) => profiles));
   await tester.pumpAndSettle();
 
