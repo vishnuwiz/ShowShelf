@@ -260,7 +260,9 @@ class _FeedTabState extends State<_FeedTab> {
             if (loading)
               for (var i = 0; i < 2; i++) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 10), child: Shimmer(width: null, height: 120, radius: 18))
             else if (snap.hasError)
-              _ErrorCard(snap.error, onRetry: () => setState(() => _future = widget.load()))
+              _ErrorCard(snap.error, onRetry: () => setState(() {
+                _future = widget.load();
+              }))
             else if (list.isEmpty)
               px(
                 Container(
