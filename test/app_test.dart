@@ -232,7 +232,6 @@ void main() {
 
   testWidgets('Watch stats draws its charts from dated watching', (tester) async {
     final handle = tester.ensureSemantics();
-    addTearDown(handle.dispose);
     final now = DateTime.now();
     int ago(int days) => DateTime(now.year, now.month, now.day - days, 12).millisecondsSinceEpoch;
     await boot(
@@ -253,6 +252,7 @@ void main() {
       await tester.scrollUntilVisible(find.text(heading), 300, scrollable: mainScroll());
       expect(find.text(heading), findsOneWidget, reason: heading);
     }
+    handle.dispose();
   });
 
   testWidgets('watchlist button, rating and TMDB recommendations on a movie', (tester) async {
