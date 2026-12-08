@@ -272,7 +272,7 @@ class _Gate extends StatelessWidget {
 
 /// Skeleton while the profile loads: avatar, name and a few cards.
 class _ProfileLoading extends StatelessWidget {
-  const _ProfileLoading({super.key});
+  const _ProfileLoading();
 
   @override
   Widget build(BuildContext context) {
@@ -316,7 +316,7 @@ class _ProfileLoading extends StatelessWidget {
 
 /// The profile could not be read (usually offline). Offers a retry.
 class _ProfileFailed extends StatelessWidget {
-  const _ProfileFailed({super.key, this.onRetry});
+  const _ProfileFailed({this.onRetry});
   final VoidCallback? onRetry;
 
   @override
