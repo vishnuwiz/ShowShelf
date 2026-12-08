@@ -31,10 +31,10 @@ Future<AppState> openSettings(WidgetTester tester, {AppState? state, ProfileStor
 
   await tester.tap(find.text('Profile').last);
   await tester.pumpAndSettle();
-  await tester.scrollUntilVisible(find.text('All settings'), 300, scrollable: scroller());
-  await tester.ensureVisible(find.text('All settings'));
+  await tester.scrollUntilVisible(find.text('Settings'), 300, scrollable: scroller());
+  await tester.ensureVisible(find.text('Settings'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('All settings'));
+  await tester.tap(find.text('Settings'));
   await tester.pumpAndSettle();
   return s;
 }

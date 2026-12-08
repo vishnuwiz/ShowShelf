@@ -27,3 +27,5 @@ jobs:
       - run: flutter analyze --fatal-infos
       - run: flutter test
       - run: flutter build apk --debug
+      # The web build must keep compiling. The app id here is a stand-in; the real one is set when the site is built.
+      - run: flutter build web --release --base-href /app/ --dart-define=FIREBASE_WEB_APP_ID=1:0:web:ci

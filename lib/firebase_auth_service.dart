@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import 'auth_service.dart';
 
@@ -36,7 +37,8 @@ class FirebaseAuthService implements AuthService {
   Future<void> signInWithGoogle() => _run(() {
     final user = _auth.currentUser;
     final google = GoogleAuthProvider();
-    return user != null && user.isAnonymous ? user.linkWithProvider(google) : _auth.signInWithProvider(google);
+    if (user != null && user.isAnonymous) return kIsWeb ? user.linkWithPopup(google) : user.linkWithProvider(google);
+    return kIsWeb ? _auth.signInWithPopup(google) : _auth.signInWithProvider(google);
   });
 
   @override
@@ -52,7 +54,7 @@ class FirebaseAuthService implements AuthService {
     if (user.providerData.any((p) => p.providerId == 'password')) {
       return user.reauthenticateWithCredential(EmailAuthProvider.credential(email: user.email ?? '', password: password ?? ''));
     }
-    return user.reauthenticateWithProvider(GoogleAuthProvider());
+    return kIsWeb ? user.reauthenticateWithPopup(GoogleAuthProvider()) : user.reauthenticateWithProvider(GoogleAuthProvider());
   });
 
   @override
@@ -80,6 +82,7 @@ class FirebaseAuthService implements AuthService {
     'weak-password' => const AuthFailure('Use at least 6 characters.', field: AuthField.password),
     'network-request-failed' => const AuthFailure('No connection. Check your internet and try again.'),
     'requires-recent-login' => const AuthFailure('For your safety, sign in again, then delete your account.'),
+    'popup-blocked' => const AuthFailure('Your browser blocked the Google window. Allow pop-ups for this site, then try again.'),
     'too-many-requests' => const AuthFailure('Too many attempts. Wait a few minutes, then try again.'),
     'operation-not-allowed' => const AuthFailure('This sign-in method is switched off. Turn on Email/Password in Firebase Authentication.'),
     _ => AuthFailure('Something went wrong (${e.code}). Try again.'),

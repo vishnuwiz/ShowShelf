@@ -9,7 +9,6 @@ import '../theme.dart';
 import '../tmdb.dart';
 import '../ui/avatars.dart';
 import '../ui/kit.dart';
-import 'account.dart';
 import 'profile_setup.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -66,66 +65,22 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
           (_duration((st.minutes * k).round()), 'Watch time'),
         ];
         return ListView(
-          padding: EdgeInsets.only(top: top + 20, bottom: 32),
+          padding: EdgeInsets.only(top: top + 16, bottom: 32),
           children: [
-            const BrandHeader(),
-            const SizedBox(height: 18),
             if (profile != null)
+              _Hero(profile: profile, onEdit: scope?.profiles == null ? null : () => _edit(scope!, profile), onSettings: () => openSettings(context))
+            else
               px(
                 Row(
                   children: [
-                    ProfileAvatar(profile.avatar, size: 72, label: 'Your avatar'),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          H1(profile.displayName, size: 26),
-                          const SizedBox(height: 2),
-                          Text(
-                            ['@${profile.username}', if (profile.joined case final j?) 'joined ${monthNames[j.month - 1]} ${j.year}'].join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: ts(14, color: c.sub),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (scope?.profiles != null) ...[
-                      const SizedBox(width: 8),
-                      Tap(
-                        label: 'Edit profile',
-                        onTap: () => _edit(scope!, profile),
-                        child: Container(
-                          height: 40,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: c.isDark ? c.line : c.edge),
-                          ),
-                          child: Text('Edit', style: ts(14, w: FontWeight.w600)),
-                        ),
-                      ),
-                    ],
+                    const Expanded(child: H1('Profile')),
+                    IconBtn(I.sliders, label: 'Settings', onTap: () => openSettings(context)),
                   ],
                 ),
-              )
-            else
-              px(const H1('Profile')),
-            const SizedBox(height: 20),
+              ),
+            const SizedBox(height: 16),
             if (s.loading)
-              for (var r = 0; r < 2; r++)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(20, r * 10, 20, 0),
-                  child: const Row(
-                    children: [
-                      Expanded(child: Shimmer(width: null, height: 86, radius: 18)),
-                      SizedBox(width: 10),
-                      Expanded(child: Shimmer(width: null, height: 86, radius: 18)),
-                    ],
-                  ),
-                )
+              px(const Shimmer(width: null, height: 168, radius: 24))
             else if (s.status.isEmpty)
               px(
                 Entrance(
@@ -150,105 +105,9 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                 ),
               )
             else ...[
-              for (var r = 0; r < 2; r++)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(20, r * 10, 20, 0),
-                  child: Row(
-                    children: [
-                      for (var k2 = 0; k2 < 2; k2++) ...[
-                        if (k2 > 0) const SizedBox(width: 10),
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: cardDeco(c, 18),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                FittedBox(
-                                  child: Text(tiles[r * 2 + k2].$1, style: ts(30, w: FontWeight.w700, ls: -.03, height: 1, tab: true)),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  tiles[r * 2 + k2].$2,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: ts(13, w: FontWeight.w500, color: c.sub),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-                child: Tap(
-                  label: 'Watch stats. Hours per month, genre split and streaks',
-                  onTap: () => openStats(context),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 56),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: cardDeco(c, 18),
-                    child: Row(
-                      children: [
-                        Ic(I.trend, size: 22, color: c.text),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Watch stats', style: ts(16, w: FontWeight.w600)),
-                              Text('Hours per month, genres, streaks', style: ts(13, color: c.sub)),
-                            ],
-                          ),
-                        ),
-                        Ic(I.chevR, size: 20, color: c.sub),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              if (st.genres.isNotEmpty) ...[
-                const H2('Favourite genres', top: 24),
-                for (final (i, g) in st.genres.indexed)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(child: Text(g.$1, style: ts(14, w: FontWeight.w500))),
-                            Text('${g.$2}%', style: ts(14, w: FontWeight.w500, color: c.sub, tab: true)),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Bar(value: g.$2 / st.genres.first.$2 * _seg(100 + i * 60, 900), duration: 0),
-                      ],
-                    ),
-                  ),
-              ],
-              if (st.actors.isNotEmpty) ...[
-                const H2('Most-watched actors', top: 14),
-                HRow(
-                  children: [
-                    for (final (i, a) in st.actors.indexed)
-                      SizedBox(
-                        width: 92,
-                        child: Column(
-                          children: [
-                            Avatar(a.$1, color: hsl(i * 70 + 200, 35, 32)),
-                            const SizedBox(height: 8),
-                            Text(a.$1, textAlign: TextAlign.center, style: ts(13, w: FontWeight.w600, height: 1.25)),
-                            const SizedBox(height: 2),
-                            Text('${a.$2} ${a.$2 == 1 ? 'title' : 'titles'}', style: ts(12, color: c.sub)),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
+              px(_NumbersCard(tiles)),
+              const SizedBox(height: 12),
+              px(const _StatsLink()),
               if (st.completed.isNotEmpty) ...[
                 const H2('Recently completed'),
                 HRow(
@@ -265,63 +124,43 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
                 ),
               ],
             ],
-            const AccountSection(),
-            const H2('Settings'),
+            const SizedBox(height: 24),
             px(
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: cardDeco(c, 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('Appearance', style: ts(15, w: FontWeight.w600)),
-                    const SizedBox(height: 10),
-                    Segmented(
-                      labels: const ['Dark', 'Light'],
-                      icons: const [I.moon, I.sun],
-                      index: s.dark ? 0 : 1,
-                      track: c.bg,
-                      onTap: (i) => s.setDark(i == 0),
-                    ),
-                    const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Haptic feedback', style: ts(15, w: FontWeight.w600)),
-                              const SizedBox(height: 2),
-                              Text('A tap you can feel on ticks, stars and finished series.', style: ts(13, color: c.sub, height: 1.35)),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        SsSwitch(on: s.haptics, label: 'Haptic feedback', onTap: () => s.setHaptics(!s.haptics)),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Container(height: 1, color: c.line),
-                    Tap(
-                      label: 'All settings',
-                      press: false,
-                      onTap: () => openSettings(context),
-                      child: SizedBox(
-                        height: 48,
-                        child: Row(
+              Tap(
+                label: 'Settings. Account, appearance, data',
+                press: false,
+                onTap: () => openSettings(context),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 64),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: cardDeco(c, kRCard),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: c.isDark ? c.bg2 : c.bg, borderRadius: BorderRadius.circular(12)),
+                        child: Ic(I.sliders, size: 20, color: c.text),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(child: Text('All settings', style: ts(15, w: FontWeight.w600))),
-                            Ic(I.chevR, size: 20, color: c.sub),
+                            Text('Settings', style: ts(16, w: FontWeight.w600)),
+                            Text('Account, appearance, data', style: ts(13, color: c.sub)),
                           ],
                         ),
                       ),
-                    ),
-                  ],
+                      Ic(I.chevR, size: 20, color: c.sub),
+                    ],
+                  ),
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
               child: Text(
                 'Posters and movie data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.',
                 textAlign: TextAlign.center,
@@ -335,6 +174,149 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
   }
 }
 
+/// Who you are: a big avatar, name, handle and when you joined, with Edit and Settings within reach.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.profile, required this.onEdit, required this.onSettings});
+  final Profile profile;
+  final VoidCallback? onEdit;
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    final joined = profile.joined;
+    return px(
+      Container(
+        padding: const EdgeInsets.fromLTRB(20, 16, 12, 24),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(kRHero),
+          color: c.card,
+          border: Border.all(color: c.isDark ? c.line : c.cardEdge),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [c.accentInk.withValues(alpha: c.isDark ? .16 : .12), c.card],
+            stops: const [0, .7],
+          ),
+        ),
+        child: Column(
+          children: [
+            Align(alignment: Alignment.centerRight, child: IconBtn(I.sliders, label: 'Settings', onTap: onSettings)),
+            ProfileAvatar(profile.avatar, size: 96, label: 'Your avatar'),
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Column(
+                children: [
+                  H1(profile.displayName, size: 26),
+                  const SizedBox(height: 4),
+                  Text('@${profile.username}', style: ts(15, color: c.sub)),
+                  if (joined != null) ...[
+                    const SizedBox(height: 2),
+                    Text('Joined ${monthNames[joined.month - 1]} ${joined.year}', style: ts(13, color: c.sub)),
+                  ],
+                  if (onEdit != null) ...[
+                    const SizedBox(height: 16),
+                    Tap(
+                      label: 'Edit profile',
+                      onTap: onEdit,
+                      child: Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 28),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: c.isDark ? c.line : c.edge)),
+                        child: Text('Edit', style: ts(14, w: FontWeight.w600)),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The four base numbers on one card, two by two, split by hairlines.
+class _NumbersCard extends StatelessWidget {
+  const _NumbersCard(this.tiles);
+  final List<(String, String)> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    Widget cell((String, String) t) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FittedBox(child: Text(t.$1, style: ts(30, w: FontWeight.w700, ls: -.03, height: 1, tab: true))),
+            const SizedBox(height: 6),
+            Text(t.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: FontWeight.w500, color: c.sub)),
+          ],
+        ),
+      ),
+    );
+    Widget row(int i) => IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [cell(tiles[i]), Container(width: 1, color: c.line), cell(tiles[i + 1])]),
+    );
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: cardDeco(c, kRCard),
+      child: Column(children: [row(0), Container(height: 1, color: c.line), row(2)]),
+    );
+  }
+}
+
+/// The way into the Stats screen, where every chart lives.
+class _StatsLink extends StatelessWidget {
+  const _StatsLink();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    return Tap(
+      label: 'Watch stats. Hours per month, genres, streaks and top actors',
+      onTap: () => openStats(context),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 72),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: c.accentInk.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(kRCard),
+          border: Border.all(color: c.accentInk.withValues(alpha: .35)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: c.accentInk.withValues(alpha: .18)),
+              child: Ic(I.trend, size: 22, color: c.accentInk),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Watch stats', style: ts(16, w: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text('Hours, genres, streaks, top actors', style: ts(13, color: c.sub)),
+                ],
+              ),
+            ),
+            Ic(I.chevR, size: 20, color: c.sub),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Numbers for the Profile screen, all worked out from the person's own shelf.
 class _Stats {
   const _Stats({
@@ -342,19 +324,14 @@ class _Stats {
     required this.seriesDone,
     required this.episodes,
     required this.minutes,
-    required this.genres,
-    required this.actors,
     required this.completed,
   });
 
   final int movies, seriesDone, episodes, minutes;
-  final List<(String, int)> genres; // name, percent of watched titles
-  final List<(String, int)> actors; // name, number of watched titles
   final List<Show> completed; // most recent first
 
   factory _Stats.of(AppState s) {
     final shelf = s.library;
-    final seen = [for (final t in shelf) if (s.status[t.id] == 'completed' || s.status[t.id] == 'watching') t];
     final completed = [for (final t in shelf) if (s.status[t.id] == 'completed') t];
 
     var minutes = 0, episodes = 0;
@@ -372,28 +349,11 @@ class _Stats {
       }
     }
 
-    final g = <String, int>{};
-    for (final t in seen) {
-      if (t.genre.isNotEmpty) g[t.genre] = (g[t.genre] ?? 0) + 1;
-    }
-    final total = g.values.fold(0, (a, b) => a + b);
-    final genres = (g.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(5).map((e) => (e.key, (e.value * 100 / total).round())).toList();
-
-    final a = <String, int>{};
-    for (final t in seen) {
-      for (final n in t.castNames.take(5)) {
-        a[n] = (a[n] ?? 0) + 1;
-      }
-    }
-    final actors = (a.entries.toList()..sort((x, y) => y.value.compareTo(x.value))).take(6).map((e) => (e.key, e.value)).toList();
-
     return _Stats(
       movies: completed.where((t) => t.isMovie).length,
       seriesDone: completed.where((t) => !t.isMovie).length,
       episodes: episodes,
       minutes: minutes,
-      genres: genres,
-      actors: actors,
       completed: completed.take(10).toList(),
     );
   }

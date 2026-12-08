@@ -1,11 +1,11 @@
 {
     "name": "ShowShelf",
     "short_name": "ShowShelf",
-    "start_url": ".",
+    "start_url": "/app/",
     "display": "standalone",
     "background_color": "#111216",
     "theme_color": "#111216",
-    "description": "A new Flutter project.",
+    "description": "Track movies, series and anime. Your shelf, synced to your account.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

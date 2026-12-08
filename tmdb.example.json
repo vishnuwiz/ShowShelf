@@ -1,4 +1,5 @@
 {
   "TMDB_API_KEY": "paste-your-tmdb-key-here",
-  "OMDB_API_KEY": "paste-your-omdb-key-here"
+  "OMDB_API_KEY": "paste-your-omdb-key-here",
+  "FIREBASE_WEB_APP_ID": "paste-the-web-app-id-from-the-firebase-console"
 }
