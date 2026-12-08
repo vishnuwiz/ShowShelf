@@ -18,7 +18,9 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="ShowShelf on the web: track movies, series and anime, with your shelf synced to your account.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111216">
 
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
@@ -44,7 +46,7 @@
 
   <title>ShowShelf</title>
   <link rel="manifest" href="manifest.json">
-  <style>html,body{background:#111216}</style>
+  <style>html,body{background:#111216;margin:0}#boot{position:fixed;inset:0;display:grid;place-items:center;color:#b8f23e;font:600 15px Inter,system-ui,sans-serif;letter-spacing:.02em}#boot span{opacity:.85;animation:p 1.2s ease-in-out infinite}@keyframes p{50%{opacity:.35}}@media (prefers-reduced-motion:reduce){#boot span{animation:none}}</style>
 </head>
 <body>
   <!--
@@ -55,6 +57,9 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <div id="boot" role="status"><span>Loading ShowShelf…</span></div>
+  <noscript>ShowShelf needs JavaScript to run.</noscript>
+  <script>window.addEventListener("flutter-first-frame", function () { var b = document.getElementById("boot"); if (b) b.remove(); });</script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

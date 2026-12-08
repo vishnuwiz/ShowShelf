@@ -19,6 +19,7 @@ import 'state.dart';
 import 'theme.dart';
 import 'ui/kit.dart';
 import 'ui/splash.dart';
+import 'ui/web_frame.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -207,6 +208,7 @@ class ShowShelfApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           theme: buildTheme(state.dark ? Ss.dark : Ss.light),
           themeAnimationDuration: const Duration(milliseconds: 300),
+          builder: (context, child) => WebFrame(child: child ?? const SizedBox.shrink()),
           home: _Gate(
             auth: auth,
             user: user,

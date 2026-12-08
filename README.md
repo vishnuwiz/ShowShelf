@@ -29,6 +29,22 @@ After sign-in, a first-time user creates a profile (display name, unique usernam
 
 Motion stays within 200 to 400 ms with spring easing on presses, toggles and the nav indicator. Every animation collapses to instant when the OS asks for reduced motion.
 
+## Web app
+
+The same code runs in the browser and is hosted inside the ShowShelf website at `/app/`.
+
+1. In the Firebase console open Project settings, then Your apps, and add a **Web** app. Copy its `appId` into `tmdb.json` as `FIREBASE_WEB_APP_ID`.
+2. In Authentication, then Settings, then Authorized domains, add the website's domain (for example `showshelfapp.netlify.app`). Google sign-in uses a pop-up on the web, so the domain must be listed.
+3. Build and copy it into the website repo (next to this one, or pass `-Site`):
+
+```powershell
+.\tool\build_web.ps1
+```
+
+Then commit and push the website repo. To try it locally: `flutter run -d chrome --dart-define-from-file=tmdb.json`.
+
+On a wide window the app sits in a phone-sized column (`lib/ui/web_frame.dart`); on a phone it fills the page. A TMDB key built into a web app is visible to anyone who opens the page, so use one you can rotate. CI also builds the web app, so a change that breaks it is caught before it ships.
+
 ## Layout
 
 ```
