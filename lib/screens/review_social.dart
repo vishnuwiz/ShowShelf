@@ -101,14 +101,50 @@ class _ReactionBarState extends State<ReactionBar> {
   }
 }
 
+/// Tells the author their review or reply was liked or replied to. Never blocks or fails what the person was doing:
+/// a refused or offline write just means no notification.
+Future<void> _notify({
+  required String kind,
+  required String targetType,
+  required String targetId,
+  required String to,
+  required String from,
+  required Profile profile,
+  required String titleId,
+  required String titleName,
+  String snippet = '',
+}) async {
+  if (to == from) return;
+  try {
+    await ReviewStore.instance.notify(
+      ActivityItem(
+        to: to,
+        from: from,
+        kind: kind,
+        targetType: targetType,
+        targetId: targetId,
+        titleId: titleId,
+        titleName: titleName,
+        username: profile.username,
+        displayName: profile.displayName,
+        avatar: profile.avatar,
+        snippet: snippet.length > 120 ? snippet.substring(0, 120) : snippet,
+      ),
+    );
+  } catch (_) {}
+}
+
 /// What sits under a ShowShelf review: like and dislike, Reply, the replies themselves and a box to write one.
 /// [replies] are the replies to this review only. [onChanged] reloads the list after a reply is added or removed.
 class ReviewSocial extends StatefulWidget {
-  const ReviewSocial({super.key, required this.review, required this.replies, required this.uid, required this.profile, required this.onChanged, this.extra = const []});
+  const ReviewSocial({super.key, required this.review, required this.replies, required this.uid, required this.profile, required this.titleName, required this.onChanged, this.extra = const []});
   final UserReview review;
   final List<ReviewReply> replies;
   final String? uid;
   final Profile? profile;
+
+  /// The title being reviewed, shown in the other person's notification.
+  final String titleName;
   final VoidCallback onChanged;
 
   /// More buttons on the same row, such as Edit and Delete on your own review.
@@ -120,6 +156,7 @@ class ReviewSocial extends StatefulWidget {
 
 class _ReviewSocialState extends State<ReviewSocial> {
   bool _open = false, _writing = false;
+  ReviewReply? _replyTo; // the reply being answered, when it is not the review itself
   final _text = TextEditingController();
   bool _busy = false;
   String? _error;
@@ -132,10 +169,12 @@ class _ReviewSocialState extends State<ReviewSocial> {
 
   bool get _canReply => widget.uid != null && widget.profile != null;
 
-  void _startReply([String? mention]) {
+  void _startReply([ReviewReply? to]) {
+    final mention = to == null ? null : '@${to.username}';
     setState(() {
       _open = true;
       _writing = true;
+      _replyTo = to;
       _error = null;
       if (mention != null && !_text.text.startsWith(mention)) _text.text = '$mention ${_text.text}';
       _text.selection = TextSelection.collapsed(offset: _text.text.length);
@@ -154,6 +193,7 @@ class _ReviewSocialState extends State<ReviewSocial> {
       _busy = true;
       _error = null;
     });
+    final replyTo = _replyTo;
     try {
       await ReviewStore.instance.addReply(
         ReviewReply(
@@ -166,6 +206,12 @@ class _ReviewSocialState extends State<ReviewSocial> {
           text: _text.text.trim(),
         ),
       );
+      final text = _text.text.trim();
+      final review = widget.review;
+      unawaited(_notify(kind: 'reply', targetType: 'review', targetId: review.id, to: review.uid, from: uid, profile: profile, titleId: review.titleId, titleName: widget.titleName, snippet: text));
+      if (replyTo != null && replyTo.uid != review.uid) {
+        unawaited(_notify(kind: 'reply', targetType: 'reply', targetId: replyTo.id, to: replyTo.uid, from: uid, profile: profile, titleId: review.titleId, titleName: widget.titleName, snippet: text));
+      }
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -201,7 +247,17 @@ class _ReviewSocialState extends State<ReviewSocial> {
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            ReactionBar(votes: r.votes, uid: widget.uid, onVote: (v) => ReviewStore.instance.vote(r, widget.uid!, v)),
+            ReactionBar(
+              votes: r.votes,
+              uid: widget.uid,
+              onVote: (v) async {
+                await ReviewStore.instance.vote(r, widget.uid!, v);
+                final profile = widget.profile;
+                if (v == 1 && profile != null) {
+                  unawaited(_notify(kind: 'like', targetType: 'review', targetId: r.id, to: r.uid, from: widget.uid!, profile: profile, titleId: r.titleId, titleName: widget.titleName, snippet: r.text));
+                }
+              },
+            ),
             if (_canReply)
               Tap(
                 label: 'Reply to ${r.displayName.isEmpty ? '@${r.username}' : r.displayName}',
@@ -248,7 +304,10 @@ class _ReviewSocialState extends State<ReviewSocial> {
                     reply,
                     uid: widget.uid,
                     canDelete: reply.uid == widget.uid || r.uid == widget.uid, // your own, or any reply on your review
-                    onReply: _canReply ? () => _startReply('@${reply.username}') : null,
+                    onReply: _canReply ? () => _startReply(reply) : null,
+                    onLiked: widget.profile == null
+                        ? null
+                        : () => _notify(kind: 'like', targetType: 'reply', targetId: reply.id, to: reply.uid, from: widget.uid!, profile: widget.profile!, titleId: reply.titleId, titleName: widget.titleName, snippet: reply.text),
                     onDelete: () => unawaited(_delete(reply)),
                   ),
               ],
@@ -296,12 +355,13 @@ class _ReviewSocialState extends State<ReviewSocial> {
 }
 
 class _ReplyTile extends StatelessWidget {
-  const _ReplyTile(this.reply, {required this.uid, required this.canDelete, required this.onReply, required this.onDelete});
+  const _ReplyTile(this.reply, {required this.uid, required this.canDelete, required this.onReply, required this.onDelete, this.onLiked});
   final ReviewReply reply;
   final String? uid;
   final bool canDelete;
   final VoidCallback? onReply;
   final VoidCallback onDelete;
+  final Future<void> Function()? onLiked;
 
   @override
   Widget build(BuildContext context) {
@@ -325,7 +385,10 @@ class _ReplyTile extends StatelessWidget {
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              ReactionBar(votes: reply.votes, uid: uid, label: 'reply', onVote: (v) => ReviewStore.instance.voteReply(reply, uid!, v)),
+              ReactionBar(votes: reply.votes, uid: uid, label: 'reply', onVote: (v) async {
+                  await ReviewStore.instance.voteReply(reply, uid!, v);
+                  if (v == 1) unawaited(onLiked?.call() ?? Future<void>.value());
+                }),
               if (onReply != null)
                 Tap(
                   label: 'Reply to $name',

@@ -11,6 +11,7 @@ import 'package:showshelf/haptics.dart';
 import 'package:showshelf/main.dart';
 import 'package:showshelf/omdb.dart';
 import 'package:showshelf/profile.dart';
+import 'package:showshelf/screens/activity.dart';
 import 'package:showshelf/review_store.dart';
 import 'package:showshelf/state.dart';
 import 'package:showshelf/theme.dart';
@@ -501,6 +502,59 @@ void main() {
     expect(store.replies.single.votes, {'me': 1});
     await tapSeen(tester, find.bySemanticsLabel('Delete this reply'));
     expect(store.replies, isEmpty);
+  });
+
+  testWidgets('replies and likes reach the author in Activity', (tester) async {
+    final store = FakeReviewStore([
+      UserReview(titleId: 'm100', uid: 'other', username: 'otto', displayName: 'Otto', avatar: 1, text: 'Otto loved it', createdAt: DateTime(2024, 1, 2)),
+    ]);
+    final before = ReviewStore.instance;
+    ReviewStore.instance = store;
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    await tapTab(tester, 'Discover');
+    await tapSeen(tester, find.text('Alpha Movie').first);
+    await tester.scrollUntilVisible(find.text('Reviews'), 200, scrollable: mainScroll());
+    await tapSeen(tester, find.text('ShowShelf').last);
+
+    await tapSeen(tester, find.bySemanticsLabel('Like this review, 0'));
+    expect(store.activity.single.to, 'other');
+    expect(store.activity.single.kind, 'like');
+    expect(store.activity.single.username, 'tester');
+
+    // Liking again after taking it back does not notify twice.
+    await tapSeen(tester, find.bySemanticsLabel('Like this review, 1'));
+    await tapSeen(tester, find.bySemanticsLabel('Like this review, 0'));
+    expect(store.activity, hasLength(1));
+
+    await tapSeen(tester, find.text('Reply').first);
+    await tester.enterText(find.byType(TextField), 'Agreed, great film');
+    await tapSeen(tester, find.text('Post reply'));
+    expect(store.activity.map((a) => a.kind), ['like', 'reply']);
+    expect(store.activity.last.snippet, 'Agreed, great film');
+  });
+
+  testWidgets('Activity lists what happened to your review and clears the dot', (tester) async {
+    final store = FakeReviewStore()
+      ..activity.addAll([
+        ActivityItem(id: 'a1', to: 'me', from: 'other', kind: 'reply', targetType: 'review', targetId: 'm100_me', titleId: 'm100', titleName: 'Alpha Movie', username: 'otto', displayName: 'Otto', avatar: 1, snippet: 'Nice take', createdAt: DateTime(2024, 1, 2)),
+        ActivityItem(id: 'a2', to: 'me', from: 'zed', kind: 'like', targetType: 'reply', targetId: 'r1', titleId: 'm100', titleName: 'Alpha Movie', username: 'zed', displayName: 'Zed', avatar: 2, createdAt: DateTime(2024, 1, 3)),
+        ActivityItem(id: 'a3', to: 'someone-else', from: 'zed', kind: 'like', targetType: 'review', targetId: 'm100_x', titleId: 'm100', titleName: 'Alpha Movie', username: 'zed', displayName: 'Zed', avatar: 2),
+      ]);
+    final before = ReviewStore.instance;
+    ReviewStore.instance = store;
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+
+    await tapSeen(tester, find.bySemanticsLabel('Activity, new replies and likes'));
+    expect(find.text('Otto replied to your review of Alpha Movie'), findsOneWidget);
+    expect(find.text('Nice take'), findsOneWidget);
+    expect(find.text('Zed liked your reply'), findsOneWidget);
+    expect(find.textContaining('someone-else'), findsNothing);
+    expect(store.activity.where((a) => a.to == 'me').every((a) => a.read), isTrue);
+
+    await tapSeen(tester, find.descendant(of: find.byType(ActivityScreen), matching: find.byType(IconBtn)));
+    expect(find.bySemanticsLabel('Activity'), findsOneWidget); // no more "new" in the label
   });
 
   testWidgets('a failed like is taken back and says so', (tester) async {

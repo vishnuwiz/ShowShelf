@@ -87,6 +87,33 @@ service cloud.firestore {
       allow delete: if request.auth != null
         && (resource.data.uid == request.auth.uid || resource.data.reviewId == resource.data.titleId + '_' + request.auth.uid);
     }
+    // Activity: what happened to your reviews and replies (someone replied or liked). Only the person it is for can
+    // read it or mark it read. Anyone signed in can add one about themselves, to the real author of what they replied to or liked.
+    match /activity/{id} {
+      allow read, delete: if request.auth != null && resource.data.to == request.auth.uid;
+      allow update: if request.auth != null && resource.data.to == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['to', 'from', 'kind', 'targetType', 'targetId', 'titleId', 'titleName', 'username', 'displayName', 'avatar', 'snippet', 'read', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.to != request.auth.uid
+        && request.resource.data.kind in ['reply', 'like']
+        && request.resource.data.targetType in ['review', 'reply']
+        && request.resource.data.targetId is string
+        && (request.resource.data.targetType == 'review'
+          ? get(/databases/$(database)/documents/reviews/$(request.resource.data.targetId)).data.uid == request.resource.data.to
+          : get(/databases/$(database)/documents/replies/$(request.resource.data.targetId)).data.uid == request.resource.data.to)
+        && (request.resource.data.kind != 'like' || id == 'like_' + request.resource.data.targetType + '_' + request.resource.data.targetId + '_' + request.auth.uid)
+        && request.resource.data.titleId is string && request.resource.data.titleId.matches('^[mt][0-9]+$')
+        && request.resource.data.titleName is string && request.resource.data.titleName.size() <= 200
+        && request.resource.data.username is string && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.displayName is string && request.resource.data.displayName.size() > 0 && request.resource.data.displayName.size() <= 30
+        && request.resource.data.avatar is int
+        && request.resource.data.snippet is string && request.resource.data.snippet.size() <= 120
+        && request.resource.data.read == false
+        && request.resource.data.createdAt == request.time;
+    }
     match /{document=**} {
       allow read, write: if false;
     }
