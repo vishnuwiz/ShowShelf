@@ -11,6 +11,7 @@ import 'package:showshelf/haptics.dart';
 import 'package:showshelf/main.dart';
 import 'package:showshelf/omdb.dart';
 import 'package:showshelf/profile.dart';
+import 'package:showshelf/screens/activity.dart';
 import 'package:showshelf/review_store.dart';
 import 'package:showshelf/state.dart';
 import 'package:showshelf/theme.dart';
@@ -552,7 +553,7 @@ void main() {
     expect(find.textContaining('someone-else'), findsNothing);
     expect(store.activity.where((a) => a.to == 'me').every((a) => a.read), isTrue);
 
-    await tapSeen(tester, find.bySemanticsLabel('Back'));
+    await tapSeen(tester, find.descendant(of: find.byType(ActivityScreen), matching: find.byType(IconBtn)));
     expect(find.bySemanticsLabel('Activity'), findsOneWidget); // no more "new" in the label
   });
 
