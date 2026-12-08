@@ -461,6 +461,73 @@ void main() {
     expect(find.text('Write a review'), findsOneWidget);
   });
 
+  testWidgets('like, dislike and reply on a ShowShelf review', (tester) async {
+    final store = FakeReviewStore([
+      UserReview(titleId: 'm100', uid: 'other', username: 'otto', displayName: 'Otto', avatar: 1, rating: 5, text: 'Otto loved it', createdAt: DateTime(2024, 1, 2)),
+    ]);
+    final before = ReviewStore.instance;
+    ReviewStore.instance = store;
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    await tapTab(tester, 'Discover');
+    await tapSeen(tester, find.text('Alpha Movie').first);
+    await tester.scrollUntilVisible(find.text('Reviews'), 200, scrollable: mainScroll());
+    await tapSeen(tester, find.text('ShowShelf').last);
+
+    // Like, switch to dislike, then take it back.
+    await tapSeen(tester, find.bySemanticsLabel('Like this review, 0'));
+    expect(store.items.single.votes, {'me': 1});
+    expect(find.bySemanticsLabel('Like this review, 1'), findsOneWidget);
+    await tapSeen(tester, find.bySemanticsLabel('Dislike this review, 0'));
+    expect(store.items.single.votes, {'me': -1});
+    expect(find.bySemanticsLabel('Like this review, 0'), findsOneWidget);
+    await tapSeen(tester, find.bySemanticsLabel('Dislike this review, 1'));
+    expect(store.items.single.votes, isEmpty);
+
+    // Reply, see it, like it, delete it.
+    await tapSeen(tester, find.text('Reply').first);
+    await tapSeen(tester, find.text('Post reply'));
+    expect(find.text('Write something first.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Agreed, great film');
+    await tapSeen(tester, find.text('Post reply'));
+    expect(store.replies.single.text, 'Agreed, great film');
+    expect(store.replies.single.reviewId, 'm100_other');
+    expect(store.replies.single.username, 'tester');
+    expect(find.text('1 reply'), findsOneWidget);
+
+    await tapSeen(tester, find.text('1 reply'));
+    expect(find.text('Agreed, great film'), findsOneWidget);
+    await tapSeen(tester, find.bySemanticsLabel('Like this reply, 0'));
+    expect(store.replies.single.votes, {'me': 1});
+    await tapSeen(tester, find.bySemanticsLabel('Delete this reply'));
+    expect(store.replies, isEmpty);
+  });
+
+  testWidgets('a failed like is taken back and says so', (tester) async {
+    final store = FakeReviewStore([
+      UserReview(titleId: 'm100', uid: 'other', username: 'otto', displayName: 'Otto', avatar: 1, text: 'Otto loved it', createdAt: DateTime(2024, 1, 2)),
+    ])..failSocial = true;
+    final before = ReviewStore.instance;
+    ReviewStore.instance = store;
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    await tapTab(tester, 'Discover');
+    await tapSeen(tester, find.text('Alpha Movie').first);
+    await tester.scrollUntilVisible(find.text('Reviews'), 200, scrollable: mainScroll());
+    await tapSeen(tester, find.text('ShowShelf').last);
+    await tapSeen(tester, find.bySemanticsLabel('Like this review, 0'));
+    expect(find.text('Could not save'), findsOneWidget);
+    expect(find.bySemanticsLabel('Like this review, 0'), findsOneWidget);
+  });
+
+  test('parseVotes keeps only likes and dislikes and counts them', () {
+    final v = parseVotes({'a': 1, 'b': -1, 'c': 2, 'd': 'x', 3: 1});
+    expect(v, {'a': 1, 'b': -1});
+    expect(v.likes, 1);
+    expect(v.dislikes, 1);
+    expect(parseVotes(null), isEmpty);
+  });
+
   testWidgets('a failed post keeps what was typed and says so', (tester) async {
     final store = FakeReviewStore()..failSave = true;
     final before = ReviewStore.instance;

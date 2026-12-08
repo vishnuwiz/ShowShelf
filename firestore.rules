@@ -31,7 +31,8 @@ service cloud.firestore {
     // only the author can write or delete theirs.
     match /reviews/{id} {
       function valid(d) {
-        return d.keys().hasOnly(['titleId', 'uid', 'username', 'displayName', 'avatar', 'rating', 'text', 'createdAt', 'updatedAt'])
+        return d.keys().hasOnly(['titleId', 'uid', 'username', 'displayName', 'avatar', 'rating', 'text', 'createdAt', 'updatedAt', 'votes'])
+          && (!('votes' in d) || d.votes is map)
           && d.titleId is string && d.titleId.matches('^[mt][0-9]+$')
           && d.uid == request.auth.uid
           && id == d.titleId + '_' + request.auth.uid
@@ -41,12 +42,50 @@ service cloud.firestore {
           && (d.rating == null || (d.rating is int && d.rating >= 1 && d.rating <= 5))
           && d.text is string && d.text.size() > 0 && d.text.size() <= 2000;
       }
+      // Anyone signed in may like or dislike: the only change allowed is to their own entry in `votes`, and it must be 1 or -1.
+      function votesOnly() {
+        let before = resource.data.get('votes', {});
+        let after = request.resource.data.get('votes', {});
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+          && after.diff(before).affectedKeys().hasOnly([request.auth.uid])
+          && (!(request.auth.uid in after) || after[request.auth.uid] in [1, -1]);
+      }
       allow read: if request.auth != null;
       allow create: if request.auth != null && valid(request.resource.data)
         && request.resource.data.createdAt == request.time;
-      allow update: if request.auth != null && resource.data.uid == request.auth.uid && valid(request.resource.data)
-        && request.resource.data.createdAt == resource.data.createdAt;
+      allow update: if request.auth != null && (
+        (resource.data.uid == request.auth.uid && valid(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt)
+        || votesOnly());
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+    // Replies to a review, at replies/{autoId}. Anyone signed in can read and write their own reply and vote on others;
+    // a reply can be deleted by its author or by the author of the review it answers.
+    match /replies/{id} {
+      function votesOnly() {
+        let before = resource.data.get('votes', {});
+        let after = request.resource.data.get('votes', {});
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+          && after.diff(before).affectedKeys().hasOnly([request.auth.uid])
+          && (!(request.auth.uid in after) || after[request.auth.uid] in [1, -1]);
+      }
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['reviewId', 'titleId', 'uid', 'username', 'displayName', 'avatar', 'text', 'createdAt', 'votes'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.titleId is string && request.resource.data.titleId.matches('^[mt][0-9]+$')
+        && request.resource.data.reviewId is string
+        && request.resource.data.reviewId.matches('^' + request.resource.data.titleId + '_.+$')
+        && exists(/databases/$(database)/documents/reviews/$(request.resource.data.reviewId))
+        && request.resource.data.username is string && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.displayName is string && request.resource.data.displayName.size() > 0 && request.resource.data.displayName.size() <= 30
+        && request.resource.data.avatar is int
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+        && request.resource.data.createdAt == request.time
+        && (!('votes' in request.resource.data) || request.resource.data.votes is map);
+      allow update: if request.auth != null && votesOnly();
+      allow delete: if request.auth != null
+        && (resource.data.uid == request.auth.uid || resource.data.reviewId == resource.data.titleId + '_' + request.auth.uid);
     }
     match /{document=**} {
       allow read, write: if false;
