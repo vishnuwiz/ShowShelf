@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data.dart';
 import 'haptics.dart';
+import 'screens/activity.dart';
 import 'screens/calendar.dart';
 import 'screens/details.dart';
 import 'screens/discover.dart';
@@ -57,6 +58,9 @@ Future<void> openTitle(BuildContext context, String id) async {
   }
   Navigator.of(context).push(_route(t.isMovie ? MovieScreen(show: t) : SeriesScreen(show: t)));
 }
+
+/// Replies and likes on your reviews. Completes when the screen is closed.
+Future<void> openActivity(BuildContext context) => Navigator.of(context).push(_route(const ActivityScreen()));
 
 void openSearch(BuildContext context, [String query = '']) => Navigator.of(context).push(_route(SearchScreen(initial: query)));
 

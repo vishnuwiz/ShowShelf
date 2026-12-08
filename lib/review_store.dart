@@ -159,6 +159,67 @@ class ReviewReply {
   );
 }
 
+/// Something that happened to your review or reply: [kind] is 'reply' or 'like'. Stored at `activity/{id}`
+/// and readable only by [to]. [targetType] and [targetId] say what was replied to or liked ('review' or 'reply').
+class ActivityItem {
+  const ActivityItem({
+    this.id = '',
+    required this.to,
+    required this.from,
+    required this.kind,
+    required this.targetType,
+    required this.targetId,
+    required this.titleId,
+    required this.titleName,
+    required this.username,
+    required this.displayName,
+    required this.avatar,
+    this.snippet = '',
+    this.read = false,
+    this.createdAt,
+  });
+
+  final String id, to, from, kind, targetType, targetId, titleId, titleName, username, displayName, snippet;
+  final int avatar;
+  final bool read;
+  final DateTime? createdAt;
+
+  /// Likes by the same person on the same thing are one item: this id never repeats.
+  String get likeId => 'like_${targetType}_${targetId}_$from';
+
+  Map<String, dynamic> toJson() => {
+    'to': to,
+    'from': from,
+    'kind': kind,
+    'targetType': targetType,
+    'targetId': targetId,
+    'titleId': titleId,
+    'titleName': titleName,
+    'username': username,
+    'displayName': displayName,
+    'avatar': avatar,
+    'snippet': snippet,
+    'read': false,
+  };
+
+  factory ActivityItem.fromJson(String id, Map<String, dynamic> j) => ActivityItem(
+    id: id,
+    to: j['to'] as String? ?? '',
+    from: j['from'] as String? ?? '',
+    kind: j['kind'] as String? ?? '',
+    targetType: j['targetType'] as String? ?? '',
+    targetId: j['targetId'] as String? ?? '',
+    titleId: j['titleId'] as String? ?? '',
+    titleName: j['titleName'] as String? ?? '',
+    username: j['username'] as String? ?? '',
+    displayName: j['displayName'] as String? ?? '',
+    avatar: (j['avatar'] as num?)?.toInt() ?? 0,
+    snippet: j['snippet'] as String? ?? '',
+    read: j['read'] == true,
+    createdAt: j['createdAt'] is Timestamp ? (j['createdAt'] as Timestamp).toDate() : null,
+  );
+}
+
 /// Where ShowShelf reviews are kept. [FirestoreReviewStore] is the real one.
 /// The default does nothing and says it is unavailable, so the section is hidden until
 /// the app root installs a real store (and tests install a fake).
@@ -190,6 +251,15 @@ abstract class ReviewStore {
 
   /// Records [voter]'s reaction to [reply]: 1 for like, -1 for dislike, 0 to take it back.
   Future<void> voteReply(ReviewReply reply, String voter, int value);
+
+  /// Tells [item.to] about a reply or like. Best effort: a like by the same person on the same thing is only recorded once.
+  Future<void> notify(ActivityItem item);
+
+  /// The latest replies and likes on [uid]'s reviews and replies, newest first.
+  Future<List<ActivityItem>> activityFor(String uid);
+
+  /// Marks everything in [items] as seen.
+  Future<void> markActivityRead(List<ActivityItem> items);
 }
 
 class NoReviewStore implements ReviewStore {
@@ -214,6 +284,12 @@ class NoReviewStore implements ReviewStore {
   Future<void> deleteReply(String id) async {}
   @override
   Future<void> voteReply(ReviewReply reply, String voter, int value) async {}
+  @override
+  Future<void> notify(ActivityItem item) async {}
+  @override
+  Future<List<ActivityItem>> activityFor(String uid) async => const [];
+  @override
+  Future<void> markActivityRead(List<ActivityItem> items) async {}
 }
 
 class FirestoreReviewStore implements ReviewStore {
@@ -277,7 +353,10 @@ class FirestoreReviewStore implements ReviewStore {
     }
     await _deleteAll(mine.docs);
     await _deleteAll((await _replies.where('uid', isEqualTo: uid).get()).docs);
+    await _deleteAll((await _activity.where('to', isEqualTo: uid).get()).docs);
   }
+
+  CollectionReference<Map<String, dynamic>> get _activity => _db.collection('activity');
 
   @override
   Future<void> vote(UserReview review, String voter, int value) =>
@@ -300,4 +379,34 @@ class FirestoreReviewStore implements ReviewStore {
   @override
   Future<void> voteReply(ReviewReply reply, String voter, int value) =>
       _replies.doc(reply.id).update({'votes.$voter': value == 0 ? FieldValue.delete() : value});
+
+  @override
+  Future<void> notify(ActivityItem item) async {
+    final data = {...item.toJson(), 'createdAt': FieldValue.serverTimestamp()};
+    if (item.kind == 'like') {
+      await _activity.doc(item.likeId).set(data); // a second like is refused by the rules, which is the point
+    } else {
+      await _activity.add(data);
+    }
+  }
+
+  @override
+  Future<List<ActivityItem>> activityFor(String uid) async {
+    final snap = await _activity.where('to', isEqualTo: uid).limit(100).get();
+    final out = [for (final d in snap.docs) ActivityItem.fromJson(d.id, d.data())];
+    out.sort((a, b) => (b.createdAt ?? DateTime.now()).compareTo(a.createdAt ?? DateTime.now()));
+    return out;
+  }
+
+  @override
+  Future<void> markActivityRead(List<ActivityItem> items) async {
+    final unread = [for (final i in items) if (!i.read) i.id];
+    for (var i = 0; i < unread.length; i += 400) {
+      final batch = _db.batch();
+      for (final id in unread.skip(i).take(400)) {
+        batch.update(_activity.doc(id), {'read': true});
+      }
+      await batch.commit();
+    }
+  }
 }

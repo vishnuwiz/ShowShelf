@@ -442,6 +442,44 @@ class FakeReviewStore implements ReviewStore {
   @override
   Future<void> deleteReply(String id) async => replies.removeWhere((x) => x.id == id);
 
+  final List<ActivityItem> activity = [];
+  int _nextActivity = 1;
+
+  @override
+  Future<void> notify(ActivityItem a) async {
+    if (failSocial) throw Exception('offline');
+    if (a.kind == 'like' && activity.any((x) => x.id == a.likeId)) throw Exception('already liked');
+    activity.add(ActivityItem(
+      id: a.kind == 'like' ? a.likeId : 'a${_nextActivity++}',
+      to: a.to,
+      from: a.from,
+      kind: a.kind,
+      targetType: a.targetType,
+      targetId: a.targetId,
+      titleId: a.titleId,
+      titleName: a.titleName,
+      username: a.username,
+      displayName: a.displayName,
+      avatar: a.avatar,
+      snippet: a.snippet,
+      createdAt: DateTime.now(),
+    ));
+  }
+
+  @override
+  Future<List<ActivityItem>> activityFor(String uid) async => [for (final a in activity.reversed) if (a.to == uid) a];
+
+  @override
+  Future<void> markActivityRead(List<ActivityItem> items) async {
+    final ids = {for (final i in items) i.id};
+    for (var i = 0; i < activity.length; i++) {
+      final a = activity[i];
+      if (ids.contains(a.id)) {
+        activity[i] = ActivityItem(id: a.id, to: a.to, from: a.from, kind: a.kind, targetType: a.targetType, targetId: a.targetId, titleId: a.titleId, titleName: a.titleName, username: a.username, displayName: a.displayName, avatar: a.avatar, snippet: a.snippet, read: true, createdAt: a.createdAt);
+      }
+    }
+  }
+
   @override
   Future<void> voteReply(ReviewReply reply, String voter, int value) async {
     if (failSocial) throw Exception('offline');
@@ -461,6 +499,7 @@ class FakeReviewStore implements ReviewStore {
   Future<void> deleteAllBy(String uid) async {
     final mine = {for (final r in items) if (r.uid == uid) r.id};
     replies.removeWhere((x) => mine.contains(x.reviewId) || x.uid == uid);
+    activity.removeWhere((x) => x.to == uid);
     items.removeWhere((x) => x.uid == uid);
   }
 }

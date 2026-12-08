@@ -14,6 +14,7 @@ import '../ui/avatars.dart';
 import '../ui/brand_mark.dart';
 import '../ui/kit.dart';
 import '../ui/reel.dart';
+import 'activity.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -70,6 +71,7 @@ class HomeScreen extends StatelessWidget {
               ),
               IconBtn(I.search, label: 'Search', onTap: () => openSearch(context)),
               const SizedBox(width: 8),
+              const ActivityButton(),
               IconBtn(
                 I.bell,
                 label: airingToday == 0 ? 'Releases calendar' : 'Releases calendar, $airingToday today',

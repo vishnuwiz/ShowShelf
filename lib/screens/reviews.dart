@@ -559,6 +559,7 @@ class _ShelfTabState extends State<_ShelfTab> {
                       replies: repliesTo(mine),
                       uid: uid,
                       profile: profile,
+                      titleName: widget.show.title,
                       onChanged: _reload,
                       extra: [
                         Tap(
@@ -606,7 +607,7 @@ class _ShelfTabState extends State<_ShelfTab> {
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                   child: _ReviewCard(
                     item(r),
-                    actions: ReviewSocial(review: r, replies: repliesTo(r), uid: uid, profile: profile, onChanged: _reload),
+                    actions: ReviewSocial(review: r, replies: repliesTo(r), uid: uid, profile: profile, titleName: widget.show.title, onChanged: _reload),
                   ),
                 ),
               if (others.length > _shown) _MoreButton(onTap: () => setState(() => _shown += 5)),
