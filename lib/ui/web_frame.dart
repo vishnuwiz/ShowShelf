@@ -31,9 +31,9 @@ class WebFrame extends StatelessWidget {
           decoration: BoxDecoration(
             color: c.bg,
             borderRadius: BorderRadius.circular(tall ? 32 : 0),
-            border: Border.all(color: c.line),
             boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 60, offset: Offset(0, 24))],
           ),
+          foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(tall ? 32 : 0), border: Border.all(color: c.line)),
           child: MediaQuery(data: mq.copyWith(size: Size(width, height)), child: child),
         ),
       ),
