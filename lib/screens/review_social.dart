@@ -104,7 +104,7 @@ class _ReactionBarState extends State<ReactionBar> {
 /// What sits under a ShowShelf review: like and dislike, Reply, the replies themselves and a box to write one.
 /// [replies] are the replies to this review only. [onChanged] reloads the list after a reply is added or removed.
 class ReviewSocial extends StatefulWidget {
-  const ReviewSocial({super.key, required this.review, required this.replies, required this.uid, required this.profile, required this.onChanged, this.extra});
+  const ReviewSocial({super.key, required this.review, required this.replies, required this.uid, required this.profile, required this.onChanged, this.extra = const []});
   final UserReview review;
   final List<ReviewReply> replies;
   final String? uid;
