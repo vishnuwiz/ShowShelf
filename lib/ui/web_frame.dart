@@ -3,8 +3,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 
+/// Layout breakpoints for the web build. Below [desktop] the app is the phone layout; from [desktop]
+/// it gets a sidebar, and from [wide] a full sidebar with labels (below that it is an icon rail).
+abstract final class Bp {
+  static const desktop = 900.0;
+  static const wide = 1200.0;
+  static bool isDesktop(BuildContext context) => MediaQuery.sizeOf(context).width >= desktop;
+  static bool isWide(BuildContext context) => MediaQuery.sizeOf(context).width >= wide;
+}
+
 /// On a wide browser window the app is a phone-sized column in the middle of the page, so every
 /// screen keeps the proportions it was designed for. On a phone or a narrow window it fills the page.
+/// Only the sign-in and profile-setup pages use it; the signed-in app uses the sidebar layout in `shell.dart`.
 /// Outside the web, or with [enabled] off, it adds nothing.
 class WebFrame extends StatelessWidget {
   const WebFrame({super.key, required this.child, this.enabled = kIsWeb});

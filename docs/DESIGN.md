@@ -17,3 +17,9 @@
 - Settings is grouped rows on one card per group: Profile (edit), Account (`AccountSection`, unchanged), Look and feel (Appearance & motion), Data (Data & sync). Sub-screens push on the current tab, so the nav bar stays.
 - Appearance & motion reads and writes `AppState` values (`setDark`, `setHaptics`) and shows the device's reduced-motion setting read-only; Data & sync shows `AppState.hasUnsaved` and calls `flush()` on "Sync now".
 - Icon tiles are neutral: lime stays on the primary action, progress and the active tab.
+
+## Wide windows (web)
+- Breakpoints (`Bp`, `lib/ui/web_frame.dart`): under 900 px the phone layout; 900-1199 px a sidebar as an 84px icon rail; 1200 px and up a 248px sidebar with labels, search, shelf counts and the theme switch. Content is capped at 1240px and centred.
+- The sidebar is the same five tabs as the bottom bar, with the same lime-tinted active pill. Ctrl K / Cmd K opens search.
+- Home is two columns from 900 px: continue watching and picks on the left, up next and library counts on the right.
+- Sign-in, profile setup and the loading and error pages keep the phone-sized column (`WebFrame`).

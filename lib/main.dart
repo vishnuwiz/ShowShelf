@@ -208,7 +208,7 @@ class ShowShelfApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           theme: buildTheme(state.dark ? Ss.dark : Ss.light),
           themeAnimationDuration: const Duration(milliseconds: 300),
-          builder: (context, child) => WebFrame(child: child ?? const SizedBox.shrink()),
+          builder: (context, child) => child ?? const SizedBox.shrink(),
           home: _Gate(
             auth: auth,
             user: user,
@@ -257,14 +257,14 @@ class _Gate extends StatelessWidget {
     Widget page = a == null
         ? const Shell()
         : u == null
-        ? LoginScreen(key: const ValueKey('login'), auth: a)
+        ? WebFrame(key: const ValueKey('login'), child: LoginScreen(key: const ValueKey('login-screen'), auth: a))
         : profile != null
         ? Shell(key: ValueKey(u.uid))
         : profileLoading || store == null
-        ? const _ProfileLoading(key: ValueKey('profile-loading'))
+        ? const WebFrame(key: ValueKey('profile-loading'), child: _ProfileLoading())
         : profileFailed
-        ? _ProfileFailed(key: const ValueKey('profile-failed'), onRetry: retryProfile)
-        : ProfileSetupScreen(key: ValueKey('setup${u.uid}'), store: store, onSaved: (p) => setProfile?.call(p));
+        ? WebFrame(key: const ValueKey('profile-failed'), child: _ProfileFailed(onRetry: retryProfile))
+        : WebFrame(key: ValueKey('setup${u.uid}'), child: ProfileSetupScreen(store: store, onSaved: (p) => setProfile?.call(p)));
     if (a != null) page = AnimatedSwitcher(duration: ms(context, 350), child: page);
     return splash ? SplashGate(child: page) : page;
   }

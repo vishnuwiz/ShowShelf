@@ -14,6 +14,7 @@ import '../ui/avatars.dart';
 import '../ui/brand_mark.dart';
 import '../ui/kit.dart';
 import '../ui/reel.dart';
+import '../ui/web_frame.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -49,9 +50,7 @@ class HomeScreen extends StatelessWidget {
       ('Watchlist', count('plan'), 'plan'),
     ];
 
-    return ListView(
-      padding: EdgeInsets.only(top: top + 16, bottom: 32),
-      children: [
+    final head = <Widget>[
         px(
           Row(
             children: [
@@ -94,9 +93,13 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 22),
+    ];
+    final greet = <Widget>[
         px(Text(_greeting, style: ts(14, color: c.sub))),
         const SizedBox(height: 2),
         px(H1(profile == null ? 'Welcome back' : 'Welcome back, ${profile.displayName}', size: 28)),
+    ];
+    final cont = <Widget>[
         const H2('Continue watching', bottom: 12),
         px(
           loading
@@ -105,6 +108,8 @@ class HomeScreen extends StatelessWidget {
               ? _NothingInProgress(emptyShelf: s.status.isEmpty)
               : _ContinueCard(current),
         ),
+    ];
+    final upn = <Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
           child: Row(
@@ -142,6 +147,8 @@ class HomeScreen extends StatelessWidget {
           )
         else
           for (final r in upNext) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: _UpNextRow(r)),
+    ];
+    final lib = <Widget>[
         const H2('Your library', top: 18),
         px(
           loading
@@ -184,6 +191,8 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
         ),
+    ];
+    final picks = <Widget>[
         if (tmdb.enabled) ...[
           const SizedBox(height: 26),
           px(const FilmStrip()),
@@ -244,6 +253,8 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
         ],
+    ];
+    final recentW = <Widget>[
         if (loading) ...[
           const H2('Recently watched', top: 28),
           HRow(children: [for (var i = 0; i < 4; i++) const Shimmer(width: 112, height: 168)]),
@@ -263,6 +274,17 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
         ],
+    ];
+
+    // Phone: one list. Wide window: what to watch on the left, what is coming and the counts on the right.
+    if (!Bp.isDesktop(context)) {
+      return ListView(padding: EdgeInsets.only(top: top + 16, bottom: 32), children: [...head, ...greet, ...cont, ...upn, ...lib, ...picks, ...recentW]);
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: ListView(padding: const EdgeInsets.only(top: 28, bottom: 32), children: [...greet, ...cont, ...picks, ...recentW])),
+        SizedBox(width: 380, child: ListView(padding: const EdgeInsets.only(top: 28, bottom: 32), children: [...upn, ...lib])),
       ],
     );
   }
