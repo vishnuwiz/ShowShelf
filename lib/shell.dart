@@ -85,6 +85,16 @@ class _ShellState extends State<Shell> {
   int _epoch = -1;
   var _nav = GlobalKey<NavigatorState>();
 
+  /// Opens search inside the current tab so it keeps the shell's styling and the sidebar.
+  void _search() {
+    final nav = _nav.currentState;
+    if (nav != null) {
+      nav.push(_route(const SearchScreen()));
+    } else {
+      openSearch(context);
+    }
+  }
+
   Widget _root(int tab) => switch (tab) {
     0 => const HomeScreen(),
     1 => const DiscoverScreen(),
@@ -145,8 +155,8 @@ class _ShellState extends State<Shell> {
         child: CallbackShortcuts(
           // Ctrl K / Cmd K opens search, like a desktop app.
           bindings: {
-            const SingleActivator(LogicalKeyboardKey.keyK, control: true): () => openSearch(context),
-            const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () => openSearch(context),
+            const SingleActivator(LogicalKeyboardKey.keyK, control: true): _search,
+            const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _search,
           },
           child: Focus(
             autofocus: true,
@@ -156,7 +166,7 @@ class _ShellState extends State<Shell> {
                 child: desktop
                     ? Row(
                         children: [
-                          _SideNav(index: s.tab, onTap: s.setTab),
+                          _SideNav(index: s.tab, onTap: s.setTab, onSearch: _search),
                           // Content keeps a readable width on very wide windows.
                           Expanded(
                             child: Align(
@@ -184,9 +194,10 @@ class _ShellState extends State<Shell> {
 /// Sidebar for wide windows: the five tabs, search, shelf counts and the theme switch.
 /// Below the wide breakpoint it narrows to an icon rail.
 class _SideNav extends StatelessWidget {
-  const _SideNav({required this.index, required this.onTap});
+  const _SideNav({required this.index, required this.onTap, required this.onSearch});
   final int index;
   final ValueChanged<int> onTap;
+  final VoidCallback onSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -266,7 +277,7 @@ class _SideNav extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    item(label: 'Search', icon: I.search, selected: false, onTap: () => openSearch(context), hint: 'Ctrl K'),
+                    item(label: 'Search', icon: I.search, selected: false, onTap: onSearch, hint: 'Ctrl K'),
                     const SizedBox(height: 8),
                     for (var i = 0; i < _tabs.length; i++) ...[
                       item(

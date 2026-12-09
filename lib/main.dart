@@ -210,7 +210,11 @@ class ShowShelfApp extends StatelessWidget {
           scrollBehavior: const _AppScrollBehavior(),
           theme: buildTheme(state.dark ? Ss.dark : Ss.light),
           themeAnimationDuration: const Duration(milliseconds: 300),
-          builder: (context, child) => child ?? const SizedBox.shrink(),
+          builder: (context, child) => DefaultTextStyle(
+            // Every screen, including ones opened above the shell, starts from the theme's font and text colour.
+            style: TextStyle(fontFamily: 'Inter', fontSize: 15, color: Ss.of(context).text),
+            child: child ?? const SizedBox.shrink(),
+          ),
           home: _Gate(
             auth: auth,
             user: user,
