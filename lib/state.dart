@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'cloud_store.dart';
 import 'data.dart';
 import 'haptics.dart';
+import 'region.dart';
 
 /// Whole-app state: the signed-in person's library and the UI around it.
 /// Starts empty; [restore] fills it from their Firestore document.
@@ -21,6 +22,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Vibration on taps and celebrations. Saved with the library.
   bool haptics = true;
+
+  /// Region for suggestions. [regionManual] is a country chosen by hand; [useLocation] is the opt-in for
+  /// GPS, and [gpsCountry] and [gpsAdmin] are what the last lookup found. Only country and state are
+  /// kept: coordinates are never stored or synced. Saved with the library like the theme.
+  String? regionManual;
+  bool useLocation = false;
+  String? gpsCountry, gpsAdmin;
   int tab = 0; // 0 home, 1 discover, 2 library, 3 calendar, 4 profile
   int tabEpoch = 0; // bumps on every tab tap so the tab's stack resets
 
@@ -163,6 +171,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       'v': 1,
       'dark': dark,
       'haptics': haptics,
+      'region': {'manual': regionManual, 'useLocation': useLocation, 'gpsCountry': gpsCountry, 'gpsAdmin': gpsAdmin},
       'status': Map<String, String>.of(status),
       'ratings': Map<String, int>.of(ratings),
       'watched': {
@@ -198,6 +207,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
     dark = d['dark'] as bool? ?? dark;
     haptics = Haptics.on = d['haptics'] as bool? ?? haptics;
+    final reg = map(d['region']);
+    regionManual = reg['manual'] is String ? reg['manual'] as String : null;
+    useLocation = reg['useLocation'] == true;
+    gpsCountry = reg['gpsCountry'] is String ? reg['gpsCountry'] as String : null;
+    gpsAdmin = reg['gpsAdmin'] is String ? reg['gpsAdmin'] as String : null;
     status
       ..clear()
       ..addAll({for (final e in map(d['status']).entries) if (known.contains(e.key)) e.key: e.value as String});
@@ -273,6 +287,44 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   void setHaptics(bool v) {
     _set(() => haptics = Haptics.on = v);
     if (v) Haptics.select(); // let the person feel what they just switched on
+    _changed();
+  }
+
+  /// Where suggestions come from right now.
+  Region get region => resolveRegion(manual: regionManual, useLocation: useLocation, gpsCountry: gpsCountry, gpsAdmin: gpsAdmin, device: deviceCountry());
+
+  /// Chooses a country by hand. It wins over location and the device setting.
+  void setRegionManual(String country) {
+    _set(() => regionManual = country.toUpperCase());
+    _changed();
+  }
+
+  /// "Use device setting": forgets the hand-picked country and any stored location result.
+  void useDeviceRegion() {
+    _set(() {
+      regionManual = null;
+      useLocation = false;
+      gpsCountry = gpsAdmin = null;
+    });
+    _changed();
+  }
+
+  /// Keeps what a successful location lookup found, and turns "Use my location" on.
+  void setGpsRegion(GeoPlace place) {
+    _set(() {
+      useLocation = true;
+      gpsCountry = place.country.toUpperCase();
+      gpsAdmin = place.admin;
+    });
+    _changed();
+  }
+
+  /// Turns "Use my location" off and deletes the stored result.
+  void clearGpsRegion() {
+    _set(() {
+      useLocation = false;
+      gpsCountry = gpsAdmin = null;
+    });
     _changed();
   }
 

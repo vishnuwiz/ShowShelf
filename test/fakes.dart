@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_test/flutter_test.dart' show addTearDown;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:showshelf/auth_service.dart';
 import 'package:showshelf/cloud_store.dart';
 import 'package:showshelf/data.dart';
 import 'package:showshelf/profile.dart';
+import 'package:showshelf/region.dart';
 import 'package:showshelf/review_store.dart';
 import 'package:showshelf/tmdb.dart';
 
@@ -170,7 +172,22 @@ Map<String, dynamic> tvJson(int id, String name, {bool anime = false, double r =
 /// A TMDB client that answers from fixtures. [nextAir] is when series 200's next episode airs.
 /// [comingFilms] and [comingSeries] are what the catalogue lists as coming out, and [picksFail]
 /// makes the random-picks request answer with an error.
-Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log, List<Map<String, dynamic>> comingFilms = const [], List<Map<String, dynamic>> comingSeries = const [], bool picksFail = false}) {
+///
+/// The region rows are empty unless given: [cinemas] answers `/movie/now_playing`, [streamingFilms] and
+/// [streamingSeries] answer the `watch_region` discover calls, [localFilms] answers discover by original
+/// language, and [suggestionsFail] makes all of those answer with an error. [log] records every request.
+Tmdb fakeTmdb({
+  DateTime? nextAir,
+  List<Uri>? log,
+  List<Map<String, dynamic>> comingFilms = const [],
+  List<Map<String, dynamic>> comingSeries = const [],
+  bool picksFail = false,
+  List<Map<String, dynamic>> cinemas = const [],
+  List<Map<String, dynamic>> streamingFilms = const [],
+  List<Map<String, dynamic>> streamingSeries = const [],
+  List<Map<String, dynamic>> localFilms = const [],
+  bool Function()? suggestionsFail,
+}) {
   final air = isoDate(nextAir ?? today.add(const Duration(days: 2)));
   Map<String, dynamic> route(String path, Map<String, String> q) {
     switch (path) {
@@ -189,12 +206,17 @@ Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log, List<Map<String, dynamic>> com
         return {
           'results': [tvJson(200, 'Beta Series'), tvJson(201, 'Delta Series')],
         };
+      case '/movie/now_playing':
+        return {'results': cinemas};
       case '/discover/tv':
+        if (q.containsKey('watch_region')) return {'results': streamingSeries};
         if (q.containsKey('first_air_date.gte')) return {'results': q['page'] == '1' ? comingSeries : []};
         return {
           'results': [tvJson(300, 'Epsilon Anime', anime: true)],
         };
       case '/discover/movie':
+        if (q.containsKey('watch_region')) return {'results': streamingFilms};
+        if (q.containsKey('with_original_language')) return {'results': localFilms};
         if (q.containsKey('primary_release_date.gte')) return {'results': q['page'] == '1' ? comingFilms : []};
         return {
           'results': [
@@ -300,7 +322,10 @@ Tmdb fakeTmdb({DateTime? nextAir, List<Uri>? log, List<Map<String, dynamic>> com
     client: MockClient((req) async {
       log?.add(req.url);
       final path = req.url.path.replaceFirst('/3', '');
-      if (picksFail && path == '/discover/movie' && !req.url.queryParameters.containsKey('primary_release_date.gte')) return http.Response('{}', 503);
+      final q = req.url.queryParameters;
+      final regional = path == '/movie/now_playing' || q.containsKey('watch_region') || (path == '/discover/movie' && q.containsKey('with_original_language'));
+      if (regional && (suggestionsFail?.call() ?? false)) return http.Response('{}', 503);
+      if (picksFail && path == '/discover/movie' && !regional && !q.containsKey('primary_release_date.gte')) return http.Response('{}', 503);
       return http.Response(jsonEncode(route(path, req.url.queryParameters)), 200);
     }),
   );
@@ -502,4 +527,49 @@ class FakeReviewStore implements ReviewStore {
     activity.removeWhere((x) => x.to == uid);
     items.removeWhere((x) => x.uid == uid);
   }
+}
+
+/// Scripted position and place lookups, so tests need no device, GPS or network.
+class FakePositionSource implements PositionSource {
+  FakePositionSource([this.result = const PositionResult(LocationOutcome.ok, lat: 10.01, lng: 76.31)]);
+  PositionResult result;
+  int calls = 0;
+  bool canOpenSettings = true;
+  int settingsOpened = 0;
+
+  @override
+  Future<PositionResult> current() async {
+    calls++;
+    return result;
+  }
+
+  @override
+  Future<bool> openSettings() async {
+    settingsOpened++;
+    return canOpenSettings;
+  }
+}
+
+class FakeGeocoder implements ReverseGeocoder {
+  FakeGeocoder([this.place = const GeoPlace('IN', admin: 'Kerala')]);
+  GeoPlace? place;
+  Object? error;
+  final asked = <(double, double)>[];
+
+  @override
+  Future<GeoPlace?> lookup(double lat, double lng) async {
+    asked.add((lat, lng));
+    final e = error;
+    if (e != null) throw e;
+    return place;
+  }
+}
+
+/// Installs a [RegionLocator] built from fakes for one test and puts the real one back afterwards.
+(FakePositionSource, FakeGeocoder) fakeLocation({FakePositionSource? position, FakeGeocoder? geocoder}) {
+  final p = position ?? FakePositionSource(), g = geocoder ?? FakeGeocoder();
+  final before = RegionLocator.instance;
+  RegionLocator.instance = RegionLocator(position: p, geocoder: g);
+  addTearDown(() => RegionLocator.instance = before);
+  return (p, g);
 }
