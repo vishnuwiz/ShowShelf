@@ -12,6 +12,7 @@ import 'package:showshelf/profile.dart';
 import 'package:showshelf/region.dart';
 import 'package:showshelf/state.dart';
 import 'package:showshelf/tmdb.dart';
+import 'package:showshelf/ui/kit.dart';
 
 import 'fakes.dart';
 
@@ -45,6 +46,13 @@ Future<void> tapSeen(WidgetTester tester, Finder f) async {
   await tester.pumpAndSettle();
 }
 
+/// Back to the top of the page, then down until [f] is on screen.
+Future<void> scrollTo(WidgetTester tester, Finder f) async {
+  await tester.drag(scroller(), const Offset(0, 6000));
+  await tester.pumpAndSettle();
+  await tester.scrollUntilVisible(f, 300, scrollable: scroller());
+}
+
 /// Profile, then Settings, then the Region row.
 Future<void> openRegion(WidgetTester tester) async {
   await tester.tap(find.text('Profile').last);
@@ -57,7 +65,7 @@ Future<void> openRegion(WidgetTester tester) async {
 
 /// Turns "Use my location" on through the explanation dialog.
 Future<void> switchOnLocation(WidgetTester tester) async {
-  await tapSeen(tester, find.bySemanticsLabel('Use my location'));
+  await tapSeen(tester, find.byType(SsSwitch));
   expect(find.text('Use your location?'), findsOneWidget);
   await tester.tap(find.text('Continue'));
   await tester.pumpAndSettle();
@@ -309,17 +317,18 @@ void main() {
   group('suggestion rows', () {
     testWidgets('home shows the rows for the device country and hides titles already on the shelf', (tester) async {
       final s = await start(tester, tmdb: regionalTmdb(), locale: const Locale('en', 'IN'));
-      await tester.scrollUntilVisible(find.text('In cinemas in India'), 300, scrollable: scroller());
-      expect(find.text('Cinema One'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Cinema One'), 300, scrollable: scroller());
+      expect(find.text('In cinemas in India'), findsOneWidget);
       expect(find.text('Cinema Bare'), findsNothing); // no poster
-      await tester.scrollUntilVisible(find.text('Popular on streaming in India'), 300, scrollable: scroller());
-      expect(find.text('Stream Film'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Popular in Hindi, Tamil, Telugu'), 300, scrollable: scroller());
-      expect(find.text('Local Film'), findsOneWidget);
-      expect(find.textContaining('Based on your device language'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Stream Film'), 300, scrollable: scroller());
+      expect(find.text('Popular on streaming in India'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Local Film'), 300, scrollable: scroller());
+      expect(find.text('Popular in Hindi, Tamil, Telugu'), findsOneWidget);
+      await tester.scrollUntilVisible(find.textContaining('Based on your device language'), 300, scrollable: scroller());
 
       s.setStatus('m700', 'plan');
       await tester.pumpAndSettle();
+      await scrollTo(tester, find.text('Cinema Two'));
       expect(find.text('Cinema One'), findsNothing);
       expect(find.text('Cinema Two'), findsOneWidget);
     });
@@ -328,8 +337,8 @@ void main() {
       await start(tester, tmdb: regionalTmdb());
       await tester.tap(find.text('Discover').last);
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('In cinemas in United States'), 300, scrollable: scroller());
-      expect(find.text('Cinema One'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Cinema One'), 300, scrollable: scroller());
+      expect(find.text('In cinemas in United States'), findsOneWidget);
       expect(find.textContaining('Popular in '), findsNothing);
     });
 
@@ -342,18 +351,18 @@ void main() {
     testWidgets('a row that fails says why and offers Try again', (tester) async {
       var down = true;
       await start(tester, tmdb: regionalTmdb(fail: () => down));
-      await tester.scrollUntilVisible(find.text('In cinemas in United States'), 300, scrollable: scroller());
-      expect(find.text('TMDB answered with error 503.'), findsWidgets);
+      await tester.scrollUntilVisible(find.text('TMDB answered with error 503.'), 300, scrollable: scroller());
       expect(find.text('Try again'), findsWidgets);
       down = false;
       await tapSeen(tester, find.text('Try again').first);
+      await tester.scrollUntilVisible(find.text('Cinema One'), 300, scrollable: scroller());
       expect(find.text('Cinema One'), findsOneWidget);
     });
 
     testWidgets('nothing asks for location on launch', (tester) async {
       final (position, geocoder) = fakeLocation();
       await start(tester, tmdb: regionalTmdb());
-      await tester.scrollUntilVisible(find.text('In cinemas in United States'), 300, scrollable: scroller());
+      await tester.scrollUntilVisible(find.text('Cinema One'), 300, scrollable: scroller());
       expect(position.calls, 0);
       expect(geocoder.asked, isEmpty);
     });
@@ -362,6 +371,7 @@ void main() {
       final (position, _) = fakeLocation();
       final log = <Uri>[];
       final s = await start(tester, tmdb: regionalTmdb(log: log));
+      await tester.scrollUntilVisible(find.text('Improve suggestions'), 300, scrollable: scroller());
       await tapSeen(tester, find.text('Improve suggestions'));
       expect(find.text('Use your location?'), findsOneWidget);
       expect(position.calls, 0); // the explanation comes before any request
@@ -369,16 +379,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(position.calls, 1);
       expect(s.region.source, RegionSource.gps);
-      await tester.scrollUntilVisible(find.text('In cinemas in India'), 300, scrollable: scroller());
-      expect(find.textContaining('Based on your location'), findsOneWidget);
+      await scrollTo(tester, find.text('Cinema One'));
+      expect(find.text('In cinemas in India'), findsOneWidget);
+      await tester.scrollUntilVisible(find.textContaining('Based on your location'), 300, scrollable: scroller());
       expect(find.text('Improve suggestions'), findsNothing);
-      await tester.scrollUntilVisible(find.text('Popular in Malayalam'), 300, scrollable: scroller());
+      await scrollTo(tester, find.text('Popular in Malayalam'));
       expect(log.any((u) => u.queryParameters['with_original_language'] == 'ml'), isTrue);
     });
 
     testWidgets('saying "Not now" asks for nothing', (tester) async {
       final (position, _) = fakeLocation();
       final s = await start(tester, tmdb: regionalTmdb());
+      await tester.scrollUntilVisible(find.text('Improve suggestions'), 300, scrollable: scroller());
       await tapSeen(tester, find.text('Improve suggestions'));
       await tester.tap(find.text('Not now'));
       await tester.pumpAndSettle();
@@ -389,12 +401,14 @@ void main() {
     testWidgets('a refused location leaves the suggestions as they were and says so calmly', (tester) async {
       fakeLocation(position: FakePositionSource(const PositionResult(LocationOutcome.denied)));
       final s = await start(tester, tmdb: regionalTmdb());
+      await tester.scrollUntilVisible(find.text('Improve suggestions'), 300, scrollable: scroller());
       await tapSeen(tester, find.text('Improve suggestions'));
       await tester.tap(find.text('Continue'));
       await tester.pump();
       expect(find.textContaining('Location was not allowed'), findsOneWidget);
       await tester.pumpAndSettle();
       expect(s.region.source, isNot(RegionSource.gps));
+      await scrollTo(tester, find.text('Cinema One'));
       expect(find.text('In cinemas in United States'), findsOneWidget);
     });
   });
@@ -426,7 +440,7 @@ void main() {
       expect((s.useLocation, s.gpsCountry, s.gpsAdmin), (true, 'IN', 'Kerala'));
       expect(find.textContaining('India, from your location'), findsOneWidget);
 
-      await tapSeen(tester, find.bySemanticsLabel('Use my location'));
+      await tapSeen(tester, find.byType(SsSwitch));
       expect((s.useLocation, s.gpsCountry, s.gpsAdmin), (false, null, null));
       expect(find.textContaining('United States, from your device'), findsOneWidget);
     });

@@ -259,7 +259,12 @@ class BigDataCloudGeocoder implements ReverseGeocoder {
     });
     final res = await _client.get(uri).timeout(const Duration(seconds: 8));
     if (res.statusCode != 200) return null;
-    final j = jsonDecode(res.body);
+    final Object? j;
+    try {
+      j = jsonDecode(res.body);
+    } on FormatException {
+      return null;
+    }
     if (j is! Map) return null;
     final code = j['countryCode'];
     if (code is! String || !_isCode(code)) return null;
