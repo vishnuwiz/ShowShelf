@@ -16,6 +16,7 @@ import '../ui/kit.dart';
 import '../ui/reel.dart';
 import '../ui/web_frame.dart';
 import 'activity.dart';
+import 'suggestions.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -255,6 +256,7 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
         ],
+        const LocalSuggestions(),
     ];
     final recentW = <Widget>[
         if (loading) ...[

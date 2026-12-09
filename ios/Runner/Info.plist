@@ -6,6 +6,8 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>ShowShelf checks your approximate location once, only when you ask, to find your country and suggest films and series that fit where you live. Only the country and state are kept.</string>
 	<key>CFBundleDisplayName</key>
 	<string>ShowShelf</string>
 	<key>CFBundleExecutable</key>

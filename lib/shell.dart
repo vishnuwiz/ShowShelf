@@ -70,6 +70,7 @@ void openSearch(BuildContext context, [String query = '']) => Navigator.of(conte
 void openSettings(BuildContext context) => Navigator.of(context).push(_route(const SettingsScreen()));
 void openAppearance(BuildContext context) => Navigator.of(context).push(_route(const AppearanceScreen()));
 void openStats(BuildContext context) => Navigator.of(context).push(_route(const StatsScreen()));
+void openRegion(BuildContext context) => Navigator.of(context).push(_route(const RegionScreen()));
 void openDataSync(BuildContext context) => Navigator.of(context).push(_route(const DataSyncScreen()));
 
 const _tabs = [(I.home, 'Home'), (I.compass, 'Discover'), (I.library, 'Library'), (I.calendar, 'Calendar'), (I.user, 'Profile')];
