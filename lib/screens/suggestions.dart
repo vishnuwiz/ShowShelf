@@ -21,7 +21,6 @@ class LocalSuggestions extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!Tmdb.instance.enabled) return const SizedBox.shrink();
     final s = AppScope.of(context);
-    final c = Ss.of(context);
     final region = s.region;
     final languages = languagesFor(region.country, region.admin);
     // Re-keyed on the region so a new country starts its rows over.
