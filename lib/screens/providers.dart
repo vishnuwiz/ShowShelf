@@ -44,7 +44,7 @@ class _WatchProvidersSectionState extends State<WatchProvidersSection> {
           children: [
             const H2('Where to watch'),
             if (loading)
-              HRow(children: [for (var i = 0; i < 4; i++) const Shimmer(width: 64, height: 64)])
+              HRow(arrows: false, children: [for (var i = 0; i < 4; i++) const Shimmer(width: 64, height: 64)])
             else if (data == null || data.isEmpty)
               px(Text('Not listed on a streaming service in ${data?.region ?? _region} yet.', style: ts(14, color: c.sub, height: 1.4)))
             else
@@ -54,7 +54,7 @@ class _WatchProvidersSectionState extends State<WatchProvidersSection> {
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                     child: Text(label, style: ts(13, w: FontWeight.w600, color: c.sub)),
                   ),
-                  HRow(children: [for (final p in list) _ProviderTile(p)]),
+                  HRow(arrows: false, children: [for (final p in list) _ProviderTile(p)]),
                   const SizedBox(height: 14),
                 ],
             if (!loading) px(Text('Availability in ${data?.region ?? _region} from JustWatch, via TMDB.', style: ts(12, color: c.sub, height: 1.4))),

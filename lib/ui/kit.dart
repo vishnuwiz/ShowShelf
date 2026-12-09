@@ -602,9 +602,12 @@ class BrandHeader extends StatelessWidget {
 
 /// Horizontal scroller that bleeds to the screen edges.
 class HRow extends StatefulWidget {
-  const HRow({super.key, required this.children, this.gap = 12});
+  const HRow({super.key, required this.children, this.gap = 12, this.arrows = true});
   final List<Widget> children;
   final double gap;
+
+  /// Scroll arrows on wide windows. Off for short rails such as cast and where to watch.
+  final bool arrows;
 
   @override
   State<HRow> createState() => _HRowState();
@@ -641,7 +644,7 @@ class _HRowState extends State<HRow> {
         ],
       ),
     );
-    if (!Bp.isDesktop(context)) return row;
+    if (!widget.arrows || !Bp.isDesktop(context)) return row;
     Widget arrow(String icon, String label, int dir) => Tap(
       label: label,
       onTap: () => _page(dir),

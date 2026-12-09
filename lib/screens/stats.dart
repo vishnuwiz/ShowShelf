@@ -145,7 +145,7 @@ class StatsScreen extends StatelessWidget {
           ],
           if (actors.isNotEmpty) ...[
             const _Head('Most-watched actors'),
-            HRow(
+            HRow(arrows: false, 
               children: [
                 for (final (i, a) in actors.indexed)
                   SizedBox(

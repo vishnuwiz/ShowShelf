@@ -264,7 +264,7 @@ class MovieScreen extends StatelessWidget {
           ),
         ),
         if (t.syn.isNotEmpty) ...[const H2('Synopsis', top: 22, bottom: 8), px(Text(t.syn, style: ts(15, height: 1.55, color: c.sub)))],
-        if (crew.isNotEmpty) ...[const H2('Cast and crew', top: 24), HRow(
+        if (crew.isNotEmpty) ...[const H2('Cast and crew', top: 24), HRow(arrows: false, 
           children: [
             for (final p in crew)
               SizedBox(
@@ -523,7 +523,7 @@ class _SimilarState extends State<_Similar> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const H2('Similar'),
-            HRow(
+            HRow(arrows: false, 
               children: [
                 if (loading)
                   for (var i = 0; i < 4; i++) const Shimmer(width: 112, height: 168)
