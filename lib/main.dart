@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 
 import 'account.dart';
@@ -206,6 +207,7 @@ class ShowShelfApp extends StatelessWidget {
         builder: (context, _) => MaterialApp(
           title: 'ShowShelf',
           debugShowCheckedModeBanner: false,
+          scrollBehavior: const _AppScrollBehavior(),
           theme: buildTheme(state.dark ? Ss.dark : Ss.light),
           themeAnimationDuration: const Duration(milliseconds: 300),
           builder: (context, child) => child ?? const SizedBox.shrink(),
@@ -345,4 +347,12 @@ class _ProfileFailed extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Lets a mouse or trackpad drag horizontal rails on the web, not only touch.
+class _AppScrollBehavior extends ScrollBehavior {
+  const _AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.stylus, PointerDeviceKind.trackpad};
 }

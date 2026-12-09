@@ -7,6 +7,7 @@ import '../data.dart';
 import '../theme.dart';
 import 'art.dart';
 import 'brand_mark.dart';
+import 'web_frame.dart';
 
 /// Inline stroke icons (24 grid). No emoji, no text glyphs.
 abstract final class I {
@@ -600,22 +601,71 @@ class BrandHeader extends StatelessWidget {
 }
 
 /// Horizontal scroller that bleeds to the screen edges.
-class HRow extends StatelessWidget {
+class HRow extends StatefulWidget {
   const HRow({super.key, required this.children, this.gap = 12});
   final List<Widget> children;
   final double gap;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(horizontal: 20),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  State<HRow> createState() => _HRowState();
+}
+
+class _HRowState extends State<HRow> {
+  final _ctrl = ScrollController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  /// Wide windows have a mouse, so the rail gets arrows (a wheel only scrolls the page).
+  void _page(int dir) {
+    if (!_ctrl.hasClients) return;
+    final p = _ctrl.position;
+    final to = (_ctrl.offset + dir * p.viewportDimension * .8).clamp(0.0, p.maxScrollExtent);
+    _ctrl.animateTo(to, duration: ms(context, 320), curve: kEase);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    final row = SingleChildScrollView(
+      controller: _ctrl,
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < widget.children.length; i++) ...[if (i > 0) SizedBox(width: widget.gap), widget.children[i]],
+        ],
+      ),
+    );
+    if (!Bp.isDesktop(context)) return row;
+    Widget arrow(String icon, String label, int dir) => Tap(
+      label: label,
+      onTap: () => _page(dir),
+      child: Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: c.card,
+          border: Border.all(color: c.line),
+          boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 12, offset: Offset(0, 4))],
+        ),
+        child: Ic(icon, size: 20, color: c.text),
+      ),
+    );
+    return Stack(
       children: [
-        for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(width: gap), children[i]],
+        row,
+        Positioned(left: 6, top: 56, child: arrow(I.back, 'Scroll left', -1)),
+        Positioned(right: 6, top: 56, child: arrow(I.chevR, 'Scroll right', 1)),
       ],
-    ),
-  );
+    );
+  }
 }
 
 /// Page padding for non-bleeding content.
