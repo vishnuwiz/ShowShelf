@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../tmdb.dart';
 import '../ui/avatars.dart';
 import '../ui/kit.dart';
+import 'review_social.dart';
 
 /// The reviews part of a title page: IMDb, Rotten Tomatoes and Metacritic scores from OMDb, then
 /// reviews from ShowShelf people, TMDB users and (for anime) MyAnimeList, one source at a time.
@@ -427,6 +428,12 @@ class _ReviewCardState extends State<_ReviewCard> {
 
 // ---- Reviews written in ShowShelf ----------------------------------------------------------
 
+class _ShelfData {
+  const _ShelfData(this.reviews, this.replies);
+  final List<UserReview> reviews;
+  final List<ReviewReply> replies;
+}
+
 /// Everyone's ShowShelf reviews of a title, with a form to write, edit or delete your own.
 class _ShelfTab extends StatefulWidget {
   const _ShelfTab(this.show, {super.key});
@@ -437,12 +444,24 @@ class _ShelfTab extends StatefulWidget {
 }
 
 class _ShelfTabState extends State<_ShelfTab> {
-  late Future<List<UserReview>> _future = ReviewStore.instance.list(widget.show.id);
+  late Future<_ShelfData> _future = _load();
   bool _writing = false;
   int _shown = 3;
 
+  /// Reviews and their replies come together; a failing replies query must not hide the reviews.
+  Future<_ShelfData> _load() async {
+    final reviews = await ReviewStore.instance.list(widget.show.id);
+    List<ReviewReply> replies;
+    try {
+      replies = await ReviewStore.instance.repliesFor(widget.show.id);
+    } catch (_) {
+      replies = const [];
+    }
+    return _ShelfData(reviews, replies);
+  }
+
   void _reload() => setState(() {
-    _future = ReviewStore.instance.list(widget.show.id);
+    _future = _load();
   });
 
   Future<void> _delete(UserReview mine) async {
@@ -479,11 +498,13 @@ class _ShelfTabState extends State<_ShelfTab> {
     final uid = account?.user?.uid;
     final profile = account?.profile;
     final canWrite = uid != null && profile != null;
-    return FutureBuilder<List<UserReview>>(
+    return FutureBuilder<_ShelfData>(
       future: _future,
       builder: (context, snap) {
         final loading = snap.connectionState != ConnectionState.done;
-        final all = snap.data ?? const <UserReview>[];
+        final all = snap.data?.reviews ?? const <UserReview>[];
+        final replies = snap.data?.replies ?? const <ReviewReply>[];
+        List<ReviewReply> repliesTo(UserReview r) => [for (final x in replies) if (x.reviewId == r.id) x];
         final mine = [for (final r in all) if (r.uid == uid) r].firstOrNull;
         final others = [for (final r in all) if (r.uid != uid) r];
         _Item item(UserReview r) => _Item(
@@ -533,18 +554,23 @@ class _ShelfTabState extends State<_ShelfTab> {
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                   child: _ReviewCard(
                     item(mine),
-                    actions: Row(
-                      children: [
+                    actions: ReviewSocial(
+                      review: mine,
+                      replies: repliesTo(mine),
+                      uid: uid,
+                      profile: profile,
+                      titleName: widget.show.title,
+                      onChanged: _reload,
+                      extra: [
                         Tap(
                           label: 'Edit your review',
                           onTap: () => setState(() => _writing = true),
-                          child: SizedBox(height: 40, child: Center(child: Text('Edit', style: ts(14, w: FontWeight.w600, color: c.accentInk)))),
+                          child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Center(child: Text('Edit', style: ts(14, w: FontWeight.w600, color: c.accentInk))))),
                         ),
-                        const SizedBox(width: 20),
                         Tap(
                           label: 'Delete your review',
                           onTap: () => unawaited(_delete(mine)),
-                          child: SizedBox(height: 40, child: Center(child: Text('Delete', style: ts(14, w: FontWeight.w600, color: c.sub)))),
+                          child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Center(child: Text('Delete', style: ts(14, w: FontWeight.w600, color: c.sub))))),
                         ),
                       ],
                     ),
@@ -576,7 +602,14 @@ class _ShelfTabState extends State<_ShelfTab> {
                     ),
                   ),
                 ),
-              for (final r in others.take(_shown)) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: _ReviewCard(item(r))),
+              for (final r in others.take(_shown))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: _ReviewCard(
+                    item(r),
+                    actions: ReviewSocial(review: r, replies: repliesTo(r), uid: uid, profile: profile, titleName: widget.show.title, onChanged: _reload),
+                  ),
+                ),
               if (others.length > _shown) _MoreButton(onTap: () => setState(() => _shown += 5)),
             ],
           ],

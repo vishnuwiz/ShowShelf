@@ -403,9 +403,103 @@ class FakeReviewStore implements ReviewStore {
     ));
   }
 
-  @override
-  Future<void> delete(String titleId, String uid) async => items.removeWhere((x) => x.titleId == titleId && x.uid == uid);
+  final List<ReviewReply> replies = [];
+  int _nextReply = 1;
+
+  /// When set, voting and replying throw (an offline write).
+  bool failSocial = false;
+
+  UserReview _find(UserReview r) => items.firstWhere((x) => x.id == r.id);
 
   @override
-  Future<void> deleteAllBy(String uid) async => items.removeWhere((x) => x.uid == uid);
+  Future<void> vote(UserReview review, String voter, int value) async {
+    if (failSocial) throw Exception('offline');
+    final i = items.indexWhere((x) => x.id == review.id);
+    final votes = {...items[i].votes};
+    value == 0 ? votes.remove(voter) : votes[voter] = value;
+    items[i] = _find(review).withVotes(votes);
+  }
+
+  @override
+  Future<List<ReviewReply>> repliesFor(String titleId) async => [for (final r in replies) if (r.titleId == titleId) r];
+
+  @override
+  Future<void> addReply(ReviewReply r) async {
+    if (failSocial) throw Exception('offline');
+    replies.add(ReviewReply(
+      id: 'r${_nextReply++}',
+      reviewId: r.reviewId,
+      titleId: r.titleId,
+      uid: r.uid,
+      username: r.username,
+      displayName: r.displayName,
+      avatar: r.avatar,
+      text: r.text,
+      createdAt: DateTime.now(),
+    ));
+  }
+
+  @override
+  Future<void> deleteReply(String id) async => replies.removeWhere((x) => x.id == id);
+
+  final List<ActivityItem> activity = [];
+  int _nextActivity = 1;
+
+  @override
+  Future<void> notify(ActivityItem a) async {
+    if (failSocial) throw Exception('offline');
+    if (a.kind == 'like' && activity.any((x) => x.id == a.likeId)) throw Exception('already liked');
+    activity.add(ActivityItem(
+      id: a.kind == 'like' ? a.likeId : 'a${_nextActivity++}',
+      to: a.to,
+      from: a.from,
+      kind: a.kind,
+      targetType: a.targetType,
+      targetId: a.targetId,
+      titleId: a.titleId,
+      titleName: a.titleName,
+      username: a.username,
+      displayName: a.displayName,
+      avatar: a.avatar,
+      snippet: a.snippet,
+      createdAt: DateTime.now(),
+    ));
+  }
+
+  @override
+  Future<List<ActivityItem>> activityFor(String uid) async => [for (final a in activity.reversed) if (a.to == uid) a];
+
+  @override
+  Future<void> markActivityRead(List<ActivityItem> items) async {
+    final ids = {for (final i in items) i.id};
+    for (var i = 0; i < activity.length; i++) {
+      final a = activity[i];
+      if (ids.contains(a.id)) {
+        activity[i] = ActivityItem(id: a.id, to: a.to, from: a.from, kind: a.kind, targetType: a.targetType, targetId: a.targetId, titleId: a.titleId, titleName: a.titleName, username: a.username, displayName: a.displayName, avatar: a.avatar, snippet: a.snippet, read: true, createdAt: a.createdAt);
+      }
+    }
+  }
+
+  @override
+  Future<void> voteReply(ReviewReply reply, String voter, int value) async {
+    if (failSocial) throw Exception('offline');
+    final i = replies.indexWhere((x) => x.id == reply.id);
+    final votes = {...replies[i].votes};
+    value == 0 ? votes.remove(voter) : votes[voter] = value;
+    replies[i] = replies[i].withVotes(votes);
+  }
+
+  @override
+  Future<void> delete(String titleId, String uid) async {
+    replies.removeWhere((x) => x.reviewId == '${titleId}_$uid');
+    items.removeWhere((x) => x.titleId == titleId && x.uid == uid);
+  }
+
+  @override
+  Future<void> deleteAllBy(String uid) async {
+    final mine = {for (final r in items) if (r.uid == uid) r.id};
+    replies.removeWhere((x) => mine.contains(x.reviewId) || x.uid == uid);
+    activity.removeWhere((x) => x.to == uid);
+    items.removeWhere((x) => x.uid == uid);
+  }
 }
