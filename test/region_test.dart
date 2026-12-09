@@ -363,8 +363,8 @@ void main() {
     testWidgets('a row that fails says why and offers Try again', (tester) async {
       var down = true;
       await start(tester, tmdb: regionalTmdb(fail: () => down));
-      await tester.scrollUntilVisible(find.text('TMDB answered with error 503.').first, 300, scrollable: scroller());
-      expect(find.text('Try again'), findsWidgets);
+      await tester.scrollUntilVisible(find.text('Try again'), 300, scrollable: scroller());
+      expect(find.text('TMDB answered with error 503.'), findsWidgets);
       down = false;
       await tapSeen(tester, find.text('Try again').first);
       await tester.scrollUntilVisible(find.text('Cinema One'), 300, scrollable: scroller());
