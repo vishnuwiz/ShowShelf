@@ -523,7 +523,7 @@ class _SimilarState extends State<_Similar> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const H2('Similar'),
-            HRow(arrows: false, 
+            HRow(
               children: [
                 if (loading)
                   for (var i = 0; i < 4; i++) const Shimmer(width: 112, height: 168)
