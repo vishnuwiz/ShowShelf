@@ -230,7 +230,7 @@ Tmdb fakeTmdb({
           'results': [movieJson(101, 'Gamma Movie')],
         };
       case '/movie/100':
-        return {...movieJson(100, 'Alpha Movie', r: 8.1), 'runtime': 125, 'genres': [{'id': 18, 'name': 'Drama'}], 'credits': {'cast': [{'name': 'Ana Actor'}], 'crew': [{'job': 'Director', 'name': 'Dee Rector'}]}};
+        return {...movieJson(100, 'Alpha Movie', r: 8.1), 'runtime': 125, 'genres': [{'id': 18, 'name': 'Drama'}], 'credits': {'cast': [{'id': 500, 'name': 'Ana Actor', 'character': 'The Hero'}], 'crew': [{'job': 'Director', 'id': 501, 'name': 'Dee Rector'}]}};
       case '/movie/100/external_ids':
         return {'imdb_id': 'tt0100100'};
       case '/tv/200/external_ids':
@@ -302,6 +302,34 @@ Tmdb fakeTmdb({
             {'episode_number': 1, 'name': 'Return', 'runtime': 47},
             {'episode_number': 2, 'name': 'Finale', 'runtime': 52},
           ],
+        };
+      case '/search/person':
+        return {
+          'results': [
+            {'id': 500, 'name': (q['query'] ?? '').isEmpty ? 'Ana Actor' : q['query']},
+          ],
+        };
+      case '/person/500':
+        return {
+          'id': 500,
+          'name': 'Ana Actor',
+          'biography': 'Ana has acted for many years.',
+          'known_for_department': 'Acting',
+          'birthday': '1985-04-02',
+          'place_of_birth': 'Lisbon, Portugal',
+          'combined_credits': {
+            'cast': [
+              {...movieJson(100, 'Alpha Movie', date: '2020-01-01'), 'media_type': 'movie', 'character': 'The Hero'},
+              {...tvJson(200, 'Beta Series', date: '2021-05-01'), 'media_type': 'tv', 'character': 'Mum'},
+              {...movieJson(101, 'Gamma Movie', date: '2018-06-01'), 'media_type': 'movie', 'character': ''},
+              {...tvJson(900, 'Late Night Chat', date: '2019-01-01'), 'media_type': 'tv', 'character': 'Self', 'genre_ids': [10767]},
+            ],
+            'crew': [
+              {...movieJson(101, 'Gamma Movie', date: '2018-06-01'), 'media_type': 'movie', 'job': 'Director'},
+              {...movieJson(101, 'Gamma Movie', date: '2018-06-01'), 'media_type': 'movie', 'job': 'Writer'},
+              {...movieJson(100, 'Alpha Movie'), 'media_type': 'movie', 'job': 'Producer'},
+            ],
+          },
         };
       case '/search/multi':
         if ((q['query'] ?? '').toLowerCase().contains('alpha')) {

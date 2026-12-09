@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../tmdb.dart';
 import '../ui/art.dart';
 import '../ui/kit.dart';
+import 'person.dart';
 import 'providers.dart';
 import 'reviews.dart';
 
@@ -186,11 +187,6 @@ class MovieScreen extends StatelessWidget {
     const seg = [('plan', 'Plan to watch'), ('watching', 'Watching'), ('completed', 'Watched')];
     final segIdx = seg.indexWhere((x) => x.$1 == s.status[t.id]);
     final mine = s.ratings[t.id] ?? 0;
-    final crew = [
-      for (final (i, n) in t.castNames.indexed) (n, i == 0 ? 'Lead' : (i < 3 ? 'Supporting' : 'Featured'), hsl(t.h + i * 70, 35, 32)),
-      if (t.dir.isNotEmpty) (t.dir, switch (t.kind) { Kind.movie => 'Director', Kind.series => 'Creator', Kind.anime => 'Studio' }, hsl(t.h + 200, 30, 30)),
-    ];
-
     return _DetailScaffold(
       show: t,
       meta: [if (t.year > 0) '${t.year}', if (t.run > 0) '${t.run ~/ 60}h ${t.run % 60}m', if (t.genre.isNotEmpty) t.genre].join(' · '),
@@ -264,27 +260,7 @@ class MovieScreen extends StatelessWidget {
           ),
         ),
         if (t.syn.isNotEmpty) ...[const H2('Synopsis', top: 22, bottom: 8), px(Text(t.syn, style: ts(15, height: 1.55, color: c.sub)))],
-        if (crew.isNotEmpty) ...[const H2('Cast and crew', top: 24), HRow(
-          children: [
-            for (final p in crew)
-              SizedBox(
-                width: 84,
-                child: Column(
-                  children: [
-                    Avatar(p.$1, color: p.$3),
-                    const SizedBox(height: 8),
-                    Text(
-                      p.$1,
-                      textAlign: TextAlign.center,
-                      style: ts(13, w: FontWeight.w600, height: 1.25),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(p.$2, style: ts(12, color: c.sub)),
-                  ],
-                ),
-              ),
-          ],
-        )],
+        CastCrew(t),
         WatchProvidersSection(t),
         Reviews(t),
         _Similar(t),
@@ -401,6 +377,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
             ),
           ),
         ),
+        CastCrew(t),
         WatchProvidersSection(t),
         Reviews(t),
       ],
