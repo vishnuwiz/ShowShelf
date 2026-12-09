@@ -45,6 +45,14 @@ Then commit and push the website repo. To try it locally: `flutter run -d chrome
 
 On a wide window the app sits in a phone-sized column (`lib/ui/web_frame.dart`); on a phone it fills the page. A TMDB key built into a web app is visible to anyone who opens the page, so use one you can rotate. CI also builds the web app, so a change that breaks it is caught before it ships.
 
+## Region and location
+
+Home and Discover show **In cinemas in {country}**, **Popular on streaming in {country}** and, for some countries, **Popular in {language}**, all from TMDB. Where to watch uses the same country. The country comes from, in this order: a country chosen in Settings, then Region; the last location result, only while "Use my location" is on; the device language; then US (`lib/region.dart`).
+
+- Location is opt-in. It is requested only when you turn on "Use my location" or tap "Improve suggestions", after a one-line explanation. One low-accuracy reading, no background or continuous tracking. Android asks for `ACCESS_COARSE_LOCATION` only; iOS has `NSLocationWhenInUseUsageDescription`; the web uses the browser prompt.
+- The coordinates are sent once to [BigDataCloud's free client-side reverse-geocoding endpoint](https://www.bigdatacloud.com/free-api/free-reverse-geocode-to-city-api) (no key; its fair-use policy asks for calls made from the device with its current position) to find the country and state. Only the country and state are kept and synced with the library. Coordinates are never stored. Turning "Use my location" off deletes them. TMDB is only sent the country code.
+- Limits: TMDB has no city or cinema data, so location only improves the country and the language row. There are no nearby cinemas or showtimes; those would need a separate paid data service.
+
 ## Layout
 
 ```
