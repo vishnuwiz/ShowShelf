@@ -46,6 +46,18 @@ Future<void> tapSeen(WidgetTester tester, Finder f) async {
   await tester.pumpAndSettle();
 }
 
+/// Taps a [Tap] by calling its handler, for controls the long Home list can leave under the tab bar.
+Future<void> tapDirect(WidgetTester tester, Finder text) async {
+  final tap = tester.widget<Tap>(find.ancestor(of: text, matching: find.byType(Tap)).first);
+  tap.onTap!();
+  await tester.pumpAndSettle();
+}
+
+Future<void> toTop(WidgetTester tester) async {
+  await tester.drag(scroller(), const Offset(0, 6000));
+  await tester.pumpAndSettle();
+}
+
 /// Back to the top of the page, then down until [f] is on screen.
 Future<void> scrollTo(WidgetTester tester, Finder f) async {
   await tester.drag(scroller(), const Offset(0, 6000));
@@ -351,7 +363,7 @@ void main() {
     testWidgets('a row that fails says why and offers Try again', (tester) async {
       var down = true;
       await start(tester, tmdb: regionalTmdb(fail: () => down));
-      await tester.scrollUntilVisible(find.text('TMDB answered with error 503.'), 300, scrollable: scroller());
+      await tester.scrollUntilVisible(find.text('TMDB answered with error 503.').first, 300, scrollable: scroller());
       expect(find.text('Try again'), findsWidgets);
       down = false;
       await tapSeen(tester, find.text('Try again').first);
@@ -372,7 +384,7 @@ void main() {
       final log = <Uri>[];
       final s = await start(tester, tmdb: regionalTmdb(log: log));
       await tester.scrollUntilVisible(find.text('Improve suggestions'), 300, scrollable: scroller());
-      await tapSeen(tester, find.text('Improve suggestions'));
+      await tapDirect(tester, find.text('Improve suggestions'));
       expect(find.text('Use your location?'), findsOneWidget);
       expect(position.calls, 0); // the explanation comes before any request
       await tester.tap(find.text('Continue'));
@@ -391,7 +403,7 @@ void main() {
       final (position, _) = fakeLocation();
       final s = await start(tester, tmdb: regionalTmdb());
       await tester.scrollUntilVisible(find.text('Improve suggestions'), 300, scrollable: scroller());
-      await tapSeen(tester, find.text('Improve suggestions'));
+      await tapDirect(tester, find.text('Improve suggestions'));
       await tester.tap(find.text('Not now'));
       await tester.pumpAndSettle();
       expect(position.calls, 0);
@@ -402,7 +414,7 @@ void main() {
       fakeLocation(position: FakePositionSource(const PositionResult(LocationOutcome.denied)));
       final s = await start(tester, tmdb: regionalTmdb());
       await tester.scrollUntilVisible(find.text('Improve suggestions'), 300, scrollable: scroller());
-      await tapSeen(tester, find.text('Improve suggestions'));
+      await tapDirect(tester, find.text('Improve suggestions'));
       await tester.tap(find.text('Continue'));
       await tester.pump();
       expect(find.textContaining('Location was not allowed'), findsOneWidget);
@@ -438,10 +450,12 @@ void main() {
       expect(position.calls, 1);
       expect(geocoder.asked, hasLength(1));
       expect((s.useLocation, s.gpsCountry, s.gpsAdmin), (true, 'IN', 'Kerala'));
+      await toTop(tester);
       expect(find.textContaining('India, from your location'), findsOneWidget);
 
       await tapSeen(tester, find.byType(SsSwitch));
       expect((s.useLocation, s.gpsCountry, s.gpsAdmin), (false, null, null));
+      await toTop(tester);
       expect(find.textContaining('United States, from your device'), findsOneWidget);
     });
 
@@ -504,6 +518,7 @@ void main() {
       expect(find.text('India'), findsNothing);
       await tapSeen(tester, find.text('Indonesia'));
       expect((s.region.country, s.region.source), ('ID', RegionSource.manual));
+      await toTop(tester);
       expect(find.textContaining('Indonesia, chosen by you'), findsOneWidget);
 
       await tapSeen(tester, find.text('Use device setting'));
