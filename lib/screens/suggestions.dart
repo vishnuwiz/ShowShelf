@@ -79,7 +79,9 @@ class _SuggestionRowState extends State<_SuggestionRow> {
               px(
                 Tap(
                   label: 'Could not load ${widget.title}. Try again',
-                  onTap: () => setState(() => _future = widget.load()),
+                  onTap: () => setState(() {
+                    _future = widget.load();
+                  }),
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: cardDeco(c, 18),
