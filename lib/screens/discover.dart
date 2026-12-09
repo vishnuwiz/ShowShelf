@@ -5,6 +5,7 @@ import '../shell.dart';
 import '../theme.dart';
 import '../tmdb.dart';
 import '../ui/kit.dart';
+import 'suggestions.dart';
 
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
@@ -74,7 +75,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         ),
         if (!Tmdb.instance.enabled)
           const _CatalogueUnavailable()
-        else
+        else ...[
+          if (filter == 'all') const LocalSuggestions(),
           // Re-key on filter so the sections replay their entrance.
           Entrance(
             key: ValueKey(filter),
@@ -83,6 +85,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               children: [for (final sec in _sections) _SectionView(sec, key: ValueKey('${sec.path}${sec.params}'))],
             ),
           ),
+        ],
       ],
     );
   }

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'data.dart';
+import 'region.dart';
 
 /// One episode as TMDB describes it.
 class TmdbEpisode {
@@ -313,6 +314,94 @@ class Tmdb extends ChangeNotifier {
 
     return WatchProviders(region: code, stream: pick(['flatrate']), free: pick(['free', 'ads']), rent: pick(['rent']), buy: pick(['buy']));
   }
+
+  // ---- suggestions for where the person lives ----
+  //
+  // TMDB knows countries, languages and streaming services. It has no cities, cinemas or showtimes, so
+  // "in cinemas" means TMDB's now-playing list for the country, not what a nearby cinema is showing.
+  // Each call keeps its answers for the session (through [list], keyed by country), returns an empty
+  // list when TMDB cannot answer, and leaves the reason in [suggestionError] under the row's key.
+
+  final Map<String, String> _suggestionErrors = {};
+
+  /// Why the row with [key] came back empty, or null when it did not fail. Keys are `cinemas:IN`,
+  /// `streaming:IN` and `local:IN:Kerala`, as built by [suggestionKey].
+  String? suggestionError(String key) => _suggestionErrors[key];
+
+  static String suggestionKey(String row, String country, [String? admin]) => [row, country.toUpperCase(), if (admin != null && admin.isNotEmpty) admin].join(':');
+
+  Future<List<Show>> _suggest(String key, Future<List<Show>> Function() load) async {
+    if (!enabled) return const [];
+    try {
+      final out = await load();
+      _suggestionErrors.remove(key);
+      return out;
+    } on TmdbException catch (e) {
+      _suggestionErrors[key] = e.message;
+      return const [];
+    } catch (e) {
+      debugPrint('TMDB: suggestions $key failed: $e');
+      _suggestionErrors[key] = 'TMDB could not answer. Check your connection.';
+      return const [];
+    }
+  }
+
+  /// Takes titles from each list in turn, so no list crowds out the others, skipping repeats and
+  /// titles without a poster.
+  static List<Show> _interleave(List<List<Show>> lists, {int limit = 12}) {
+    final seen = <String>{};
+    final out = <Show>[];
+    for (var i = 0; out.length < limit; i++) {
+      var any = false;
+      for (final l in lists) {
+        if (i >= l.length) continue;
+        any = true;
+        final s = l[i];
+        if (s.poster != null && seen.add(s.id) && out.length < limit) out.add(s);
+      }
+      if (!any) break;
+    }
+    return out;
+  }
+
+  /// TMDB's now-playing films for [country] (`/movie/now_playing` with `region`).
+  Future<List<Show>> nowInCinemas(String country) => _suggest(
+    suggestionKey('cinemas', country),
+    () async => _interleave([await list('/movie/now_playing', params: {'region': country.toUpperCase(), 'page': '1'}, movie: true)]),
+  );
+
+  /// The most popular films and series on subscription services in [country]
+  /// (`/discover/movie` and `/discover/tv` with `watch_region` and `with_watch_monetization_types=flatrate`).
+  Future<List<Show>> popularOnStreaming(String country) => _suggest(suggestionKey('streaming', country), () async {
+    final params = {
+      'watch_region': country.toUpperCase(),
+      'with_watch_monetization_types': 'flatrate',
+      'sort_by': 'popularity.desc',
+      'include_adult': 'false',
+      'page': '1',
+    };
+    final lists = await Future.wait([
+      list('/discover/movie', params: params, movie: true),
+      list('/discover/tv', params: params, movie: false),
+    ]);
+    return _interleave(lists);
+  });
+
+  /// Popular films in the languages people in [country] (and, from GPS, [admin]) mostly watch, see
+  /// [languagesFor]. Films only, one request per language, since TMDB's `with_original_language`
+  /// takes a single language. Empty for countries with no language row.
+  Future<List<Show>> localPicks(String country, [String? admin]) => _suggest(suggestionKey('local', country, admin), () async {
+    final languages = languagesFor(country, admin);
+    final lists = await Future.wait([
+      for (final lang in languages)
+        list(
+          '/discover/movie',
+          params: {'with_original_language': lang, 'sort_by': 'popularity.desc', 'vote_count.gte': '50', 'include_adult': 'false', 'page': '1'},
+          movie: true,
+        ),
+    ]);
+    return _interleave(lists);
+  });
 
   /// Titles TMDB recommends alongside [show].
   Future<List<Show>> similar(Show show) =>

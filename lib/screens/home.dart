@@ -15,6 +15,7 @@ import '../ui/brand_mark.dart';
 import '../ui/kit.dart';
 import '../ui/reel.dart';
 import 'activity.dart';
+import 'suggestions.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -246,6 +247,7 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
         ],
+        const LocalSuggestions(),
         if (loading) ...[
           const H2('Recently watched', top: 28),
           HRow(children: [for (var i = 0; i < 4; i++) const Shimmer(width: 112, height: 168)]),

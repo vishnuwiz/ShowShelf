@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../account.dart';
+import '../countries.dart';
 import '../profile.dart';
+import '../region.dart';
 import '../shell.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -9,6 +13,7 @@ import '../ui/avatars.dart';
 import '../ui/kit.dart';
 import 'account.dart';
 import 'delete_account.dart';
+import 'location_flow.dart';
 import 'profile_setup.dart';
 
 /// Frame shared by the settings screens: round back button, Poppins title, then [children].
@@ -108,7 +113,7 @@ class _Row extends StatelessWidget {
           ),
           if (value != null) ...[
             const SizedBox(width: 8),
-            Text(value!, style: ts(14, w: FontWeight.w500, color: c.sub)),
+            Flexible(child: Text(value!, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: ts(14, w: FontWeight.w500, color: c.sub))),
           ],
           if (trailing != null) ...[const SizedBox(width: 12), trailing!],
           if (onTap != null && trailing == null) ...[const SizedBox(width: 6), Ic(I.chevR, size: 20, color: c.sub)],
@@ -171,6 +176,13 @@ class SettingsScreen extends StatelessWidget {
               subtitle: 'Theme, haptics, reduced motion',
               value: s.dark ? 'Dark' : 'Light',
               onTap: () => openAppearance(context),
+            ),
+            _Row(
+              icon: I.globe,
+              title: 'Region',
+              subtitle: 'Where your suggestions come from',
+              value: '${s.region.name}, ${s.region.sourceLabel}',
+              onTap: () => openRegion(context),
             ),
           ],
         ),
@@ -357,6 +369,136 @@ class _DataSyncScreenState extends State<DataSyncScreen> {
             else
               const _Row(icon: I.phone, title: 'This device only', subtitle: 'Your shelf is not backed up online.'),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Where suggestions come from: location (opt-in), a country picked by hand, or the device setting.
+class RegionScreen extends StatefulWidget {
+  const RegionScreen({super.key});
+  @override
+  State<RegionScreen> createState() => _RegionScreenState();
+}
+
+class _RegionScreenState extends State<RegionScreen> {
+  final _search = TextEditingController();
+  bool _busy = false, _noBrowserSettings = false;
+  LocationOutcome? _problem;
+  static const _shown = 40;
+
+  @override
+  void initState() {
+    super.initState();
+    _search.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggle(AppState s) async {
+    if (s.useLocation) {
+      s.clearGpsRegion(); // also deletes the stored country and state
+      setState(() => _problem = null);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _problem = null;
+      _noBrowserSettings = false;
+    });
+    final outcome = await useMyLocation(context);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _problem = outcome == LocationOutcome.ok ? null : outcome;
+    });
+  }
+
+  Future<void> _openSettings() async {
+    final opened = await RegionLocator.instance.position.openSettings();
+    if (mounted && !opened) setState(() => _noBrowserSettings = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final c = Ss.of(context);
+    final region = s.region;
+    final matches = searchCountries(_search.text);
+    final problem = _problem == null ? null : locationMessage(_problem!);
+
+    return _Page(
+      title: 'Region',
+      children: [
+        px(Text('${region.name}, ${region.sourceLabel}. Suggestions on Home and Discover, and where to watch, use this country.', style: ts(14, color: c.sub, height: 1.4))),
+        const H2('Location'),
+        _Group(
+          children: [
+            _Row(
+              title: 'Use my location',
+              subtitle: 'Finds your country once, from an approximate location. Off by default.',
+              trailing: SsSwitch(on: s.useLocation, label: 'Use my location', onTap: _busy ? () {} : () => unawaited(_toggle(s))),
+            ),
+            _Row(
+              title: 'Use device setting',
+              subtitle: 'Follow your device language and forget any chosen country or location',
+              onTap: () {
+                s.useDeviceRegion();
+                setState(() => _problem = null);
+              },
+            ),
+          ],
+        ),
+        if (problem != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+            child: Semantics(
+              liveRegion: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(problem, style: ts(13, color: c.sub, height: 1.4)),
+                  if (_problem == LocationOutcome.deniedForever)
+                    Tap(
+                      label: 'Open settings',
+                      onTap: () => unawaited(_openSettings()),
+                      child: SizedBox(height: 44, child: Align(alignment: Alignment.centerLeft, child: Text('Open settings', style: ts(14, w: FontWeight.w600, color: c.accentInk)))),
+                    ),
+                  if (_noBrowserSettings) Text("Allow location for this site in your browser's site settings, then try again.", style: ts(13, color: c.sub, height: 1.4)),
+                ],
+              ),
+            ),
+          ),
+        const H2('Choose a country'),
+        px(SearchField(controller: _search, hint: 'Search countries', height: 48, radius: 16, fontSize: 16)),
+        const SizedBox(height: 12),
+        if (matches.isEmpty)
+          px(Text('No country matches that.', style: ts(14, color: c.sub)))
+        else
+          _Group(
+            children: [
+              for (final e in matches.take(_shown))
+                _Row(
+                  title: e.value,
+                  subtitle: e.key,
+                  trailing: region.source == RegionSource.manual && region.country == e.key ? Ic(I.check, size: 22, color: c.accentInk) : null,
+                  onTap: () => s.setRegionManual(e.key),
+                ),
+            ],
+          ),
+        if (matches.length > _shown)
+          Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0), child: Text('Type to narrow the list.', style: ts(12, color: c.sub))),
+        const H2('Privacy'),
+        px(
+          Text(
+            'With "Use my location", ShowShelf reads one approximate position, only when you turn it on. The coordinates go to BigDataCloud, a reverse-geocoding service, to find your country and state. Only that country and state are kept: the coordinates are not stored or synced. TMDB is only sent the country code. Nothing is tracked in the background. TMDB has no cinema data, so ShowShelf cannot tell you what is showing near you.',
+            style: ts(12, color: c.sub, height: 1.5),
+          ),
         ),
       ],
     );

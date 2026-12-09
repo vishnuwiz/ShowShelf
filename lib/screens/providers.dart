@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data.dart';
+import '../state.dart';
 import '../theme.dart';
 import '../tmdb.dart';
 import '../ui/art.dart';
@@ -17,10 +18,22 @@ class WatchProvidersSection extends StatefulWidget {
 }
 
 class _WatchProvidersSectionState extends State<WatchProvidersSection> {
-  /// The device's country, not the app's language, so an English-speaking phone in India asks for IN.
-  late final String _region = (WidgetsBinding.instance.platformDispatcher.locale.countryCode ?? 'US').toUpperCase();
+  /// The same region the suggestion rows use (see [AppState.region]), so they always agree.
+  late String _region = AppScope.of(context).region.country;
 
-  late final Future<WatchProviders>? _future = Tmdb.instance.enabled && widget.show.isRemote ? Tmdb.instance.providers(widget.show, _region) : null;
+  late Future<WatchProviders>? _future = _load();
+
+  Future<WatchProviders>? _load() => Tmdb.instance.enabled && widget.show.isRemote ? Tmdb.instance.providers(widget.show, _region) : null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final now = AppScope.of(context).region.country;
+    if (now != _region) {
+      _region = now;
+      _future = _load();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
