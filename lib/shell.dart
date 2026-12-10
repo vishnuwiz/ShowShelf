@@ -19,8 +19,10 @@ import 'screens/stats.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'tmdb.dart';
+import 'ui/brand_mark.dart';
 import 'ui/confetti.dart';
 import 'ui/kit.dart';
+import 'ui/web_frame.dart';
 
 /// Screen transition: fade plus a short rise (340ms).
 Route<void> _route(Widget page) => PageRouteBuilder(
@@ -88,6 +90,16 @@ class _ShellState extends State<Shell> {
   int _epoch = -1;
   var _nav = GlobalKey<NavigatorState>();
 
+  /// Opens search inside the current tab so it keeps the shell's styling and the sidebar.
+  void _search() {
+    final nav = _nav.currentState;
+    if (nav != null) {
+      nav.push(_route(const SearchScreen()));
+    } else {
+      openSearch(context);
+    }
+  }
+
   Widget _root(int tab) => switch (tab) {
     0 => const HomeScreen(),
     1 => const DiscoverScreen(),
@@ -107,6 +119,30 @@ class _ShellState extends State<Shell> {
     // Keep next-episode and release dates in step with the shelf (a no-op when it has not changed).
     final shelf = [for (final t in s.library) if (s.status[t.id] != 'dropped') t];
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(Tmdb.instance.syncUpcoming(shelf)));
+    final desktop = Bp.isDesktop(context);
+    final content = Stack(
+      children: [
+        AnimatedSwitcher(
+          duration: ms(context, 340),
+          transitionBuilder: (child, a) => FadeTransition(
+            opacity: a,
+            child: SlideTransition(
+              position: Tween(begin: const Offset(0, .017), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: kEase)),
+              child: child,
+            ),
+          ),
+          child: KeyedSubtree(
+            key: ValueKey(_epoch),
+            child: Navigator(
+              key: _nav,
+              onGenerateRoute: (_) => PageRouteBuilder(pageBuilder: (_, _, _) => _root(s.tab)),
+            ),
+          ),
+        ),
+        const _Overlays(),
+        if (s.confetti) Positioned.fill(child: ConfettiBurst(key: ValueKey('confetti${s.confettiEpoch}'), seed: s.confettiEpoch)),
+      ],
+    );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: c.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: PopScope(
@@ -121,40 +157,180 @@ class _ShellState extends State<Shell> {
             SystemNavigator.pop();
           }
         },
-        child: Scaffold(
-          body: DefaultTextStyle(
-            style: TextStyle(fontFamily: 'Inter', fontSize: 15, color: c.text),
-            child: Column(
-              children: [
-                Expanded(
-                  child: Stack(
-                    children: [
-                      AnimatedSwitcher(
-                        duration: ms(context, 340),
-                        transitionBuilder: (child, a) => FadeTransition(
-                          opacity: a,
-                          child: SlideTransition(
-                            position: Tween(begin: const Offset(0, .017), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: kEase)),
-                            child: child,
+        child: CallbackShortcuts(
+          // Ctrl K / Cmd K opens search, like a desktop app.
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyK, control: true): _search,
+            const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _search,
+          },
+          child: Focus(
+            autofocus: true,
+            child: Scaffold(
+              body: DefaultTextStyle(
+                style: TextStyle(fontFamily: 'Inter', fontSize: 15, color: c.text),
+                child: desktop
+                    ? Row(
+                        children: [
+                          _SideNav(index: s.tab, onTap: s.setTab, onSearch: _search),
+                          // Content keeps a readable width on very wide windows.
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1240), child: SizedBox.expand(child: content)),
+                            ),
                           ),
-                        ),
-                        child: KeyedSubtree(
-                          key: ValueKey(_epoch),
-                          child: Navigator(
-                            key: _nav,
-                            onGenerateRoute: (_) => PageRouteBuilder(pageBuilder: (_, _, _) => _root(s.tab)),
-                          ),
-                        ),
+                        ],
+                      )
+                    : Column(
+                        children: [
+                          Expanded(child: content),
+                          _NavBar(index: s.tab, onTap: s.setTab),
+                        ],
                       ),
-                      const _Overlays(),
-                      if (s.confetti) Positioned.fill(child: ConfettiBurst(key: ValueKey('confetti${s.confettiEpoch}'), seed: s.confettiEpoch)),
-                    ],
-                  ),
-                ),
-                _NavBar(index: s.tab, onTap: s.setTab),
-              ],
+              ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sidebar for wide windows: the five tabs, search, shelf counts and the theme switch.
+/// Below the wide breakpoint it narrows to an icon rail.
+class _SideNav extends StatelessWidget {
+  const _SideNav({required this.index, required this.onTap, required this.onSearch});
+  final int index;
+  final ValueChanged<int> onTap;
+  final VoidCallback onSearch;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    final s = AppScope.of(context);
+    final wide = Bp.isWide(context);
+    int count(String st) => s.status.values.where((v) => v == st).length;
+    final shelf = [('Watching', count('watching'), c.accentInk), ('Completed', count('completed'), c.ok), ('Plan to watch', count('plan'), c.sub)];
+    final pad = wide ? 16.0 : 12.0;
+
+    Widget item({required String label, required String icon, required bool selected, required VoidCallback onTap, String? hint}) => Tap(
+      label: label,
+      selected: selected,
+      press: false,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: ms(context, 250),
+        height: 46,
+        padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 0),
+        decoration: BoxDecoration(
+          color: selected ? c.accentInk.withValues(alpha: .14) : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          mainAxisAlignment: wide ? MainAxisAlignment.start : MainAxisAlignment.center,
+          children: [
+            Ic(icon, size: 22, color: selected ? c.accentInk : c.sub),
+            if (wide) ...[
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(label, style: ts(14, w: selected ? FontWeight.w700 : FontWeight.w500, color: selected ? c.accentInk : c.text)),
+              ),
+              if (hint != null) Text(hint, style: ts(12, color: c.sub)),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    return Semantics(
+      container: true,
+      label: 'Main',
+      child: Container(
+        width: wide ? 248 : 84,
+        padding: EdgeInsets.fromLTRB(pad, 24, pad, 20),
+        decoration: BoxDecoration(
+          color: c.bg2,
+          border: Border(right: BorderSide(color: c.line)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: wide ? 8 : 0),
+              child: Row(
+                mainAxisAlignment: wide ? MainAxisAlignment.start : MainAxisAlignment.center,
+                children: [
+                  ShowShelfMark(width: 24, color: c.isDark ? kLime : c.accentInk),
+                  if (wide) ...[
+                    const SizedBox(width: 10),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: 'Show', style: TextStyle(color: c.text)),
+                          TextSpan(text: 'Shelf', style: TextStyle(color: c.accentInk)),
+                        ],
+                        style: hd(21),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    item(label: 'Search', icon: I.search, selected: false, onTap: onSearch, hint: 'Ctrl K'),
+                    const SizedBox(height: 8),
+                    for (var i = 0; i < _tabs.length; i++) ...[
+                      item(
+                        label: _tabs[i].$2,
+                        icon: _tabs[i].$1,
+                        selected: i == index,
+                        onTap: () {
+                          if (i != index) Haptics.select();
+                          onTap(i);
+                        },
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+                    if (wide) ...[
+                      const SizedBox(height: 24),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                        child: Text('MY SHELF', style: ts(11, w: FontWeight.w600, color: c.sub, ls: .12)),
+                      ),
+                      for (final r in shelf)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(color: r.$3, shape: BoxShape.circle),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(child: Text(r.$1, style: ts(14, color: c.text))),
+                              Text('${r.$2}', style: ts(13, color: c.sub, tab: true)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            item(
+              label: s.dark ? 'Dark theme' : 'Light theme',
+              icon: s.dark ? I.moon : I.sun,
+              selected: false,
+              onTap: () => s.setDark(!s.dark),
+            ),
+          ],
         ),
       ),
     );

@@ -92,6 +92,7 @@ ThemeData buildTheme(Ss c) => ThemeData(
   brightness: c.isDark ? Brightness.dark : Brightness.light,
   scaffoldBackgroundColor: c.bg,
   fontFamily: 'Inter',
+  textTheme: ThemeData(brightness: c.isDark ? Brightness.dark : Brightness.light).textTheme.apply(fontFamily: 'Inter', bodyColor: c.text, displayColor: c.text),
   colorScheme: ColorScheme.fromSeed(seedColor: c.accent, brightness: c.isDark ? Brightness.dark : Brightness.light, surface: c.bg),
   textSelectionTheme: TextSelectionThemeData(cursorColor: c.accentInk, selectionColor: c.accentInk.withValues(alpha: .3), selectionHandleColor: c.accentInk),
   splashFactory: NoSplash.splashFactory,

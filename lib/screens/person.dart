@@ -47,6 +47,7 @@ class CastCrew extends StatelessWidget {
       children: [
         const H2('Cast and crew', top: 24),
         HRow(
+          arrows: false, // the desktop layout shows no scroll arrows on the cast rail
           children: [
             for (final (i, p) in list.indexed)
               Tap(

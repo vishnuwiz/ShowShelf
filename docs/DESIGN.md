@@ -18,3 +18,9 @@
 - Appearance & motion reads and writes `AppState` values (`setDark`, `setHaptics`) and shows the device's reduced-motion setting read-only; Data & sync shows `AppState.hasUnsaved` and calls `flush()` on "Sync now".
 - Region (Look and feel) is a row with the country and its source as the value; its screen has the "Use my location" switch, "Use device setting", a searchable country list and the privacy note. Suggestion rows on Home and Discover (`lib/screens/suggestions.dart`) use `HRow` and `PosterCard`, show a caption of what they are based on, and offer "Improve suggestions" while only the device language is known.
 - Icon tiles are neutral: lime stays on the primary action, progress and the active tab.
+
+## Wide windows (web)
+- Breakpoints (`Bp`, `lib/ui/web_frame.dart`): under 900 px the phone layout; 900-1199 px a sidebar as an 84px icon rail; 1200 px and up a 248px sidebar with labels, search, shelf counts and the theme switch. Content is capped at 1240px and centred.
+- The sidebar is the same five tabs as the bottom bar, with the same lime-tinted active pill. Ctrl K / Cmd K opens search.
+- Home is two columns from 900 px: continue watching and picks on the left, up next and library counts on the right.
+- Sign-in, profile setup and the loading and error pages keep the phone-sized column (`WebFrame`).

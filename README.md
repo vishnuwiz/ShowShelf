@@ -43,7 +43,7 @@ The same code runs in the browser and is hosted inside the ShowShelf website at 
 
 Then commit and push the website repo. To try it locally: `flutter run -d chrome --dart-define-from-file=tmdb.json`.
 
-On a wide window the app sits in a phone-sized column (`lib/ui/web_frame.dart`); on a phone it fills the page. A TMDB key built into a web app is visible to anyone who opens the page, so use one you can rotate. CI also builds the web app, so a change that breaks it is caught before it ships.
+The layout follows the window (`Bp` in `lib/ui/web_frame.dart`): under 900 px it is the phone layout with the bottom tab bar; from 900 px a sidebar replaces it (icons only until 1200 px), Home becomes two columns and Ctrl K opens search. The sign-in and profile-setup pages stay in a phone-sized column. A TMDB key built into a web app is visible to anyone who opens the page, so use one you can rotate. CI also builds the web app, so a change that breaks it is caught before it ships.
 
 ## Region and location
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 
 import 'account.dart';
@@ -206,9 +207,14 @@ class ShowShelfApp extends StatelessWidget {
         builder: (context, _) => MaterialApp(
           title: 'ShowShelf',
           debugShowCheckedModeBanner: false,
+          scrollBehavior: const _AppScrollBehavior(),
           theme: buildTheme(state.dark ? Ss.dark : Ss.light),
           themeAnimationDuration: const Duration(milliseconds: 300),
-          builder: (context, child) => WebFrame(child: child ?? const SizedBox.shrink()),
+          builder: (context, child) => DefaultTextStyle(
+            // Every screen, including ones opened above the shell, starts from the theme's font and text colour.
+            style: TextStyle(fontFamily: 'Inter', fontSize: 15, color: Ss.of(context).text),
+            child: child ?? const SizedBox.shrink(),
+          ),
           home: _Gate(
             auth: auth,
             user: user,
@@ -257,14 +263,14 @@ class _Gate extends StatelessWidget {
     Widget page = a == null
         ? const Shell()
         : u == null
-        ? LoginScreen(key: const ValueKey('login'), auth: a)
+        ? WebFrame(key: const ValueKey('login'), child: LoginScreen(key: const ValueKey('login-screen'), auth: a))
         : profile != null
         ? Shell(key: ValueKey(u.uid))
         : profileLoading || store == null
-        ? const _ProfileLoading(key: ValueKey('profile-loading'))
+        ? const WebFrame(key: ValueKey('profile-loading'), child: _ProfileLoading())
         : profileFailed
-        ? _ProfileFailed(key: const ValueKey('profile-failed'), onRetry: retryProfile)
-        : ProfileSetupScreen(key: ValueKey('setup${u.uid}'), store: store, onSaved: (p) => setProfile?.call(p));
+        ? WebFrame(key: const ValueKey('profile-failed'), child: _ProfileFailed(onRetry: retryProfile))
+        : WebFrame(key: ValueKey('setup${u.uid}'), child: ProfileSetupScreen(store: store, onSaved: (p) => setProfile?.call(p)));
     if (a != null) page = AnimatedSwitcher(duration: ms(context, 350), child: page);
     return splash ? SplashGate(child: page) : page;
   }
@@ -272,7 +278,7 @@ class _Gate extends StatelessWidget {
 
 /// Skeleton while the profile loads: avatar, name and a few cards.
 class _ProfileLoading extends StatelessWidget {
-  const _ProfileLoading({super.key});
+  const _ProfileLoading();
 
   @override
   Widget build(BuildContext context) {
@@ -316,7 +322,7 @@ class _ProfileLoading extends StatelessWidget {
 
 /// The profile could not be read (usually offline). Offers a retry.
 class _ProfileFailed extends StatelessWidget {
-  const _ProfileFailed({super.key, this.onRetry});
+  const _ProfileFailed({this.onRetry});
   final VoidCallback? onRetry;
 
   @override
@@ -345,4 +351,12 @@ class _ProfileFailed extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Lets a mouse or trackpad drag horizontal rails on the web, not only touch.
+class _AppScrollBehavior extends ScrollBehavior {
+  const _AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.stylus, PointerDeviceKind.trackpad};
 }
