@@ -45,6 +45,18 @@ Then commit and push the website repo. To try it locally: `flutter run -d chrome
 
 The layout follows the window (`Bp` in `lib/ui/web_frame.dart`): under 900 px it is the phone layout with the bottom tab bar; from 900 px a sidebar replaces it (icons only until 1200 px), Home becomes two columns and Ctrl K opens search. The sign-in and profile-setup pages stay in a phone-sized column. A TMDB key built into a web app is visible to anyone who opens the page, so use one you can rotate. CI also builds the web app, so a change that breaks it is caught before it ships.
 
+## Release APK
+
+The release workflow (`.github/workflows/release-apk.yml`) builds a signed release APK on GitHub and attaches it to a release, so nothing is built on your laptop. Run it from the Actions tab (Release APK, Run workflow) or push a tag such as `v1.0.0`.
+
+One-time setup:
+
+1. Make a signing key and keep it safe. If you lose it, you can never publish an update that installs over the old one. `keytool -genkeypair -v -keystore showshelf-release.jks -alias showshelf -keyalg RSA -keysize 2048 -validity 10000`
+2. Add these repository secrets (Settings, Secrets and variables, Actions): `ANDROID_KEYSTORE_BASE64` (the key file as base64, in PowerShell `[Convert]::ToBase64String([IO.File]::ReadAllBytes("showshelf-release.jks")) | Set-Clipboard`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, and `TMDB_JSON` (the whole contents of your `tmdb.json`).
+3. Add the key's SHA-1 and SHA-256 to the Android app in the Firebase console (Project settings, Your apps, Add fingerprint), then replace `android/app/google-services.json` with the downloaded copy. Without this, Google sign-in fails in the release APK. `keytool -list -v -keystore showshelf-release.jks -alias showshelf` prints both.
+
+A laptop build with `flutter build apk --release` still uses the debug key, as before. An APK signed with a different key will not install over one signed with another: uninstall first.
+
 ## Region and location
 
 Home and Discover show **In cinemas in {country}**, **Popular on streaming in {country}** and, for some countries, **Popular in {language}**, all from TMDB. Where to watch uses the same country. The country comes from, in this order: a country chosen in Settings, then Region; the last location result, only while "Use my location" is on; the device language; then US (`lib/region.dart`).
