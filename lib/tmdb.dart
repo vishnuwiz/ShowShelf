@@ -44,9 +44,42 @@ class WatchProviders {
 }
 
 class SearchResults {
-  const SearchResults(this.movies, this.series, this.people);
+  const SearchResults(this.movies, this.series, this.people, [this.found = const []]);
   final List<Show> movies, series;
   final List<String> people;
+
+  /// The same people as [people], with their TMDB ids so a result can open their page.
+  final List<Person> found;
+}
+
+/// One title a person worked on, and the part they had in it.
+class PersonCredit {
+  const PersonCredit({required this.show, required this.role, this.date});
+  final Show show;
+  final String role; // the character, or the job such as Director
+  final DateTime? date; // release or first air date, when TMDB has it
+}
+
+/// A person's page: who they are and everything they are credited on.
+class PersonPage {
+  const PersonPage({
+    required this.id,
+    required this.name,
+    this.photo,
+    this.bio = '',
+    this.department = '',
+    this.place = '',
+    this.born,
+    this.died,
+    this.acting = const [],
+    this.crew = const [],
+  });
+  final int id;
+  final String name, bio, department, place;
+  final String? photo;
+  final DateTime? born, died;
+  final List<PersonCredit> acting; // parts played, newest first
+  final List<PersonCredit> crew; // directing and writing credits, newest first
 }
 
 class TmdbException implements Exception {
@@ -450,7 +483,7 @@ class Tmdb extends ChangeNotifier {
   Future<SearchResults> search(String query) async {
     final j = await _get('/search/multi', {'query': query, 'include_adult': 'false'});
     if (j == null) throw TmdbException(lastProblem ?? 'TMDB could not answer. Check your API key and connection.');
-    final movies = <Show>[], series = <Show>[], people = <String>[];
+    final movies = <Show>[], series = <Show>[], people = <String>[], found = <Person>[];
     for (final r in ((j['results'] as List?) ?? const []).whereType<Map>()) {
       switch (r['media_type']) {
         case 'movie':
@@ -459,10 +492,78 @@ class Tmdb extends ChangeNotifier {
           series.add(_remember(_summary(r, isMovie: false)));
         case 'person':
           final n = r['name'];
-          if (n is String && people.length < 5) people.add(n);
+          if (n is String && people.length < 5) {
+            people.add(n);
+            found.add(Person(id: (r['id'] as num?)?.toInt(), name: n, role: '${r['known_for_department'] ?? ''}', photo: _photo(r['profile_path'])));
+          }
       }
     }
-    return SearchResults(movies, series, people);
+    return SearchResults(movies, series, people, found);
+  }
+
+  static String? _photo(Object? path) => path is String && path.isNotEmpty ? '$_img/w185$path' : null;
+
+  final Map<int, PersonPage> _people = {};
+
+  /// Jobs that count as a creative credit on a person's page. Producers, crew and the like are left out.
+  static const _keyJobs = {'Director', 'Creator', 'Writer', 'Screenplay', 'Story', 'Novel'};
+
+  /// The page of [who]: biography and every film and series they acted in, directed or wrote, kept for the
+  /// session. A person saved without an id is looked up by name first. Throws [TmdbException] when TMDB cannot answer.
+  Future<PersonPage> person(Person who) async {
+    if (!enabled) throw TmdbException('No TMDB API key. Run with --dart-define-from-file=tmdb.json to see cast and crew pages.');
+    var id = who.id;
+    if (id == null) {
+      final f = await _get('/search/person', {'query': who.name, 'include_adult': 'false'});
+      if (f == null) throw TmdbException(lastProblem ?? 'TMDB could not answer. Check your connection.');
+      final hit = ((f['results'] as List?) ?? const []).whereType<Map>().where((r) => r['id'] is num).firstOrNull;
+      if (hit == null) throw TmdbException('TMDB has no page for ${who.name}.');
+      id = (hit['id'] as num).toInt();
+    }
+    final cached = _people[id];
+    if (cached != null) return cached;
+    final j = await _get('/person/$id', {'append_to_response': 'combined_credits'});
+    if (j == null) throw TmdbException(lastProblem ?? 'TMDB could not answer. Check your connection.');
+    final cc = j['combined_credits'] is Map ? j['combined_credits'] as Map : const {};
+
+    List<PersonCredit> credits(Object? raw, {required bool acting}) {
+      final byId = <String, PersonCredit>{};
+      for (final r in (raw is List ? raw : const []).whereType<Map>()) {
+        final type = r['media_type'];
+        if ((type != 'movie' && type != 'tv') || r['id'] is! num) continue;
+        final genres = ((r['genre_ids'] as List?) ?? const []).whereType<num>();
+        if (genres.contains(10767) || genres.contains(10763)) continue; // talk shows and news are not roles
+        var role = '${acting ? r['character'] ?? '' : r['job'] ?? ''}'.trim();
+        if (!acting && !_keyJobs.contains(role)) continue;
+        final show = _remember(_summary(r, isMovie: type == 'movie'));
+        final d = DateTime.tryParse('${r[type == 'movie' ? 'release_date' : 'first_air_date'] ?? ''}');
+        final old = byId[show.id];
+        if (old != null) {
+          final have = old.role.split(', ');
+          if (role.isEmpty || have.contains(role)) {
+            role = old.role;
+          } else if (old.role.isNotEmpty) {
+            role = '${old.role}, $role';
+          }
+        }
+        byId[show.id] = PersonCredit(show: show, role: role, date: d);
+      }
+      // Newest first. Titles with no date yet are announced but unreleased, so they lead.
+      return byId.values.toList()..sort((a, b) => (b.date ?? DateTime(9999)).compareTo(a.date ?? DateTime(9999)));
+    }
+
+    return _people[id] = PersonPage(
+      id: id,
+      name: '${j['name'] ?? who.name}',
+      photo: _photo(j['profile_path']) ?? who.photo,
+      bio: TmdbReview.tidy('${j['biography'] ?? ''}'),
+      department: '${j['known_for_department'] ?? ''}',
+      place: '${j['place_of_birth'] ?? ''}'.trim(),
+      born: DateTime.tryParse('${j['birthday'] ?? ''}'),
+      died: DateTime.tryParse('${j['deathday'] ?? ''}'),
+      acting: credits(cc['cast'], acting: true),
+      crew: credits(cc['crew'], acting: false),
+    );
   }
 
   /// Loads runtime, cast, director or creator and the episode count of every season for a searched title.
@@ -474,11 +575,15 @@ class Tmdb extends ChangeNotifier {
     final j = await _get(isMovie ? '/movie/$tid' : '/tv/$tid', {'append_to_response': 'credits'});
     if (j == null) return s;
     final credits = j['credits'] is Map ? j['credits'] as Map : const {};
-    final cast = [for (final c in ((credits['cast'] as List?) ?? const []).whereType<Map>().take(6)) if (c['name'] is String) c['name'] as String];
+    final castRaw = ((credits['cast'] as List?) ?? const []).whereType<Map>().where((c) => c['name'] is String).take(10).toList();
+    final cast = [for (final c in castRaw.take(6)) c['name'] as String];
     final crew = ((credits['crew'] as List?) ?? const []).whereType<Map>();
-    final String? dir = isMovie
-        ? crew.where((c) => c['job'] == 'Director').map((c) => c['name']).whereType<String>().firstOrNull
-        : ((j['created_by'] as List?) ?? const []).whereType<Map>().map((c) => c['name']).whereType<String>().firstOrNull;
+    final Map? dirRaw = (isMovie ? crew.where((c) => c['job'] == 'Director') : ((j['created_by'] as List?) ?? const []).whereType<Map>()).where((c) => c['name'] is String).firstOrNull;
+    final String? dir = dirRaw?['name'] as String?;
+    final people = [
+      for (final c in castRaw) Person(id: (c['id'] as num?)?.toInt(), name: c['name'] as String, role: '${c['character'] ?? ''}'.trim(), photo: _photo(c['profile_path'])),
+      if (dirRaw != null) Person(id: (dirRaw['id'] as num?)?.toInt(), name: dirRaw['name'] as String, role: isMovie ? 'Director' : 'Creator', photo: _photo(dirRaw['profile_path'])),
+    ];
     final genres = ((j['genres'] as List?) ?? const []).whereType<Map>().toList();
     final seasons = [
       for (final x in ((j['seasons'] as List?) ?? const []).whereType<Map>())
@@ -501,6 +606,7 @@ class Tmdb extends ChangeNotifier {
         h: s.h,
         v: s.v,
         castNames: cast,
+        people: people,
         dir: dir ?? '',
         syn: overview.isEmpty ? s.syn : overview,
         run: isMovie ? ((j['runtime'] as num?)?.toInt() ?? 0) : 0,

@@ -291,6 +291,59 @@ void main() {
     expect(find.text('No matches'), findsOneWidget);
   });
 
+  Future<void> openAnaActor(WidgetTester tester) async {
+    await boot(tester, saved: savedLibrary());
+    await tapTab(tester, 'Discover');
+    await tester.tap(find.text('Alpha Movie').first);
+    await tester.pumpAndSettle();
+    await tapSeen(tester, find.text('Ana Actor')); // an older saved title: no id yet, so the page finds her by name
+  }
+
+  testWidgets('tapping a cast member opens their page, with the titles you have watched or shelved marked', (tester) async {
+    await openAnaActor(tester);
+    expect(find.text('Born 2 Apr 1985'), findsOneWidget);
+    expect(find.text('Lisbon, Portugal'), findsOneWidget);
+    expect(find.text('0 of 3'), findsOneWidget); // none completed yet
+    expect(find.text('1 more in progress'), findsOneWidget); // Beta Series is being watched
+    expect(find.text('The Hero · 2020'), findsOneWidget);
+    expect(find.text('Mum · 2021'), findsOneWidget);
+    expect(find.text('Late Night Chat'), findsNothing); // talk shows are not roles
+    await tester.tap(find.text('On your shelf 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mum · 2021'), findsOneWidget);
+    expect(find.text('2018'), findsNothing); // Gamma Movie is not on the shelf
+    await tester.tap(find.text('Mum · 2021'));
+    await tester.pumpAndSettle();
+    expect(find.text('Episodes'), findsOneWidget); // opens the series
+  });
+
+  testWidgets('a person page switches to their directing and writing credits', (tester) async {
+    await openAnaActor(tester);
+    await tester.tap(find.text('Directing and writing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Director, Writer · 2018'), findsOneWidget);
+    expect(find.text('0 of 1'), findsOneWidget);
+  });
+
+  testWidgets('a person in the search results opens their page', (tester) async {
+    await boot(tester);
+    await tester.tap(find.bySemanticsLabel('Search'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'alpha');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alpha Person'));
+    await tester.pumpAndSettle();
+    expect(find.text('Born 2 Apr 1985'), findsOneWidget);
+  });
+
+  testWidgets('a series lists its cast too', (tester) async {
+    await boot(tester, saved: savedLibrary());
+    await tester.tap(find.text('Beta Series').first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Bo Actor'), 300, scrollable: mainScroll());
+    expect(find.text('Ana Actor'), findsOneWidget);
+  });
+
   testWidgets('profile shows the base numbers and leaves the charts to Watch stats', (tester) async {
     await boot(tester, saved: savedLibrary());
     await tapTab(tester, 'Profile');

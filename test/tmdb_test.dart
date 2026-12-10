@@ -193,6 +193,41 @@ void main() {
     expect(full.detailed, isTrue);
   });
 
+  test('details keep each cast member\'s id, part and photo, and the director', () async {
+    remoteShows['m100'] = const Show(id: 'm100', kind: Kind.movie, title: 'Alpha Movie', pt: 'Alpha Movie', year: 2020, genre: '', r: 8, h: 0, v: 0, dir: '', syn: '');
+    final full = await fakeTmdb().details(byId('m100'));
+    expect(full.people.map((p) => (p.id, p.name, p.role)), [(500, 'Ana Actor', 'The Hero'), (501, 'Dee Rector', 'Director')]);
+    expect(full.castNames, ['Ana Actor']);
+    final back = Show.fromJson(full.toJson());
+    expect(back.people.map((p) => p.id), [500, 501]);
+  });
+
+  test('an older saved title with only names still lists its cast and crew', () {
+    expect(alphaMovie.credited.map((p) => (p.id, p.name, p.role)), [(null, 'Ana Actor', 'Lead'), (null, 'Dee Rector', 'Director')]);
+  });
+
+  test('a person page lists acting and directing credits newest first, without talk shows or producer credits', () async {
+    final page = await fakeTmdb().person(const Person(id: 500, name: 'Ana Actor'));
+    expect(page.name, 'Ana Actor');
+    expect(page.department, 'Acting');
+    expect(page.born, DateTime(1985, 4, 2));
+    expect(page.acting.map((c) => c.show.title), ['Beta Series', 'Alpha Movie', 'Gamma Movie']);
+    expect(page.acting.map((c) => c.role), ['Mum', 'The Hero', '']);
+    expect(page.crew.map((c) => c.show.title), ['Gamma Movie']);
+    expect(page.crew.single.role, 'Director, Writer');
+    expect(byId('m101').title, 'Gamma Movie'); // credits are remembered so they can open
+  });
+
+  test('a person saved without an id is found by name', () async {
+    final page = await fakeTmdb().person(const Person(name: 'Ana Actor'));
+    expect(page.id, 500);
+  });
+
+  test('a person page that cannot load throws', () async {
+    final t = Tmdb(key: 'abc123', client: MockClient((_) async => http.Response('no', 500)));
+    expect(() => t.person(const Person(id: 1, name: 'X')), throwsA(isA<TmdbException>()));
+  });
+
   test('a search that fails throws instead of showing nothing', () async {
     final t = Tmdb(key: 'abc123', client: MockClient((_) async => http.Response('no', 401)));
     expect(() => t.search('x'), throwsA(isA<TmdbException>()));
