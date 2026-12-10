@@ -425,6 +425,7 @@ void main() {
       expect(s.region.source, isNot(RegionSource.gps));
       await scrollTo(tester, find.text('Cinema One'));
       expect(find.text('In cinemas in United States'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2)); // let the toast's timer finish so none is left pending
     });
   });
 
