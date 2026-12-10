@@ -1,0 +1,89 @@
+name: Release APK
+
+# Builds a signed release APK and publishes it as a GitHub release.
+# Run it from the Actions tab (Release APK, Run workflow), or push a tag such as v1.0.0.
+# It needs these repository secrets (Settings, Secrets and variables, Actions); see README, "Release APK":
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD, TMDB_JSON
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the secrets are set
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          TMDB_JSON: ${{ secrets.TMDB_JSON }}
+        run: |
+          missing=""
+          for name in KEYSTORE STORE_PASSWORD KEY_ALIAS KEY_PASSWORD TMDB_JSON; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets for:$missing. See README, Release APK."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Write the signing key and the API keys
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          TMDB_JSON: ${{ secrets.TMDB_JSON }}
+        run: |
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          printf '%s' "$TMDB_JSON" > tmdb.json
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - run: flutter pub get
+      - run: flutter analyze --fatal-infos
+      - run: flutter test
+
+      # The build number rises with every run, so a newer APK installs over an older one.
+      - name: Build the release APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: flutter build apk --release --dart-define-from-file=tmdb.json --build-number=${{ github.run_number }}
+
+      - name: Name the file and print its fingerprint
+        run: |
+          version=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/ShowShelf-$version-build${{ github.run_number }}.apk"
+          # Compare with the SHA-1 added in the Firebase console: Google sign-in only works when they match.
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs dist/*.apk | grep -E "SHA-(1|256) digest"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShowShelf-apk
+          path: dist/*.apk
+
+      - name: Publish a GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then tag="apk-${VERSION}-build${{ github.run_number }}"; fi
+          gh release create "$tag" dist/*.apk --title "ShowShelf $VERSION (build ${{ github.run_number }})" --notes "Signed release APK. Install it on Android; allow installs from this source if asked."
