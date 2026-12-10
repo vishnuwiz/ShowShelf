@@ -11,6 +11,7 @@ import 'screens/details.dart';
 import 'screens/discover.dart';
 import 'screens/home.dart';
 import 'screens/library.dart';
+import 'screens/person.dart';
 import 'screens/profile.dart';
 import 'screens/search.dart';
 import 'screens/settings.dart';
@@ -63,6 +64,9 @@ Future<void> openTitle(BuildContext context, String id) async {
 
 /// Replies and likes on your reviews. Completes when the screen is closed.
 Future<void> openActivity(BuildContext context) => Navigator.of(context).push(_route(const ActivityScreen()));
+
+/// Cast and crew page: everything one person is credited on.
+void openPerson(BuildContext context, Person p) => Navigator.of(context).push(_route(PersonScreen(person: p)));
 
 void openSearch(BuildContext context, [String query = '']) => Navigator.of(context).push(_route(SearchScreen(initial: query)));
 

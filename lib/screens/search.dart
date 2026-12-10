@@ -8,6 +8,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../tmdb.dart';
 import '../ui/kit.dart';
+import 'person.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, this.initial = ''});
@@ -99,7 +100,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final rem = live ? _remote : null;
     final movies = q.isEmpty ? <Show>[] : (rem?.movies ?? <Show>[]);
     final tv = q.isEmpty ? <Show>[] : (rem?.series ?? <Show>[]);
-    final ppl = q.isEmpty ? <String>[] : (rem?.people ?? <String>[]);
+    final ppl = q.isEmpty ? <Person>[] : (rem?.found ?? <Person>[]);
     final sugg = q.isEmpty ? <Show>[] : [...movies, ...tv].take(3).toList();
     final settled = live && !_loading && _error == null && rem != null && _remoteFor == _q.text.trim();
 
@@ -291,28 +292,32 @@ class _SearchScreenState extends State<SearchScreen> {
           if (tv.isNotEmpty) ...[const H2('TV shows', top: 22, bottom: 8), results(tv, true)],
           if (ppl.isNotEmpty) ...[
             const H2('People', top: 22, bottom: 8),
-            for (final (i, name) in ppl.indexed)
+            for (final (i, p) in ppl.indexed)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: cardDeco(c, 18),
-                  child: Row(
-                    children: [
-                      Avatar(name, color: hsl(i * 60 + 210, 35, 32), size: 48),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(name, style: ts(15, w: FontWeight.w600)),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Cast and crew',
-                            style: ts(13, color: c.sub),
+                child: Tap(
+                  label: '${p.name}. See everything they have worked on',
+                  onTap: () => openPerson(context, p),
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: cardDeco(c, 18),
+                    child: Row(
+                      children: [
+                        PersonPhoto(name: p.name, url: p.photo, size: 48, color: hsl(i * 60 + 210, 35, 32)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(p.name, style: ts(15, w: FontWeight.w600)),
+                              const SizedBox(height: 2),
+                              Text(p.role.isNotEmpty ? p.role : 'Cast and crew', style: ts(13, color: c.sub)),
+                            ],
                           ),
-                        ],
-                      ),
-                    ],
+                        ),
+                        Ic(I.chevR, size: 20, color: c.sub),
+                      ],
+                    ),
                   ),
                 ),
               ),
