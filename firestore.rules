@@ -31,8 +31,9 @@ service cloud.firestore {
     // only the author can write or delete theirs.
     match /reviews/{id} {
       function valid(d) {
-        return d.keys().hasOnly(['titleId', 'uid', 'username', 'displayName', 'avatar', 'rating', 'text', 'createdAt', 'updatedAt', 'votes'])
+        return d.keys().hasOnly(['titleId', 'uid', 'username', 'displayName', 'avatar', 'rating', 'text', 'createdAt', 'updatedAt', 'votes', 'spoiler'])
           && (!('votes' in d) || d.votes is map)
+          && (!('spoiler' in d) || d.spoiler is bool)
           && d.titleId is string && d.titleId.matches('^[mt][0-9]+$')
           && d.uid == request.auth.uid
           && id == d.titleId + '_' + request.auth.uid

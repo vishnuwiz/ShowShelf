@@ -452,6 +452,7 @@ class FakeReviewStore implements ReviewStore {
       avatar: r.avatar,
       rating: r.rating,
       text: r.text,
+      spoiler: r.spoiler,
       createdAt: DateTime.now(),
     ));
   }

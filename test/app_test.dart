@@ -515,6 +515,33 @@ void main() {
     expect(find.text('Write a review'), findsOneWidget);
   });
 
+  testWidgets('spoiler reviews stay hidden until tapped', (tester) async {
+    final store = FakeReviewStore([
+      UserReview(titleId: 'm100', uid: 'other', username: 'otto', displayName: 'Otto', avatar: 1, text: 'The butler did it', spoiler: true, createdAt: DateTime(2024, 1, 2)),
+    ]);
+    final before = ReviewStore.instance;
+    ReviewStore.instance = store;
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    await tapTab(tester, 'Discover');
+    await tapSeen(tester, find.text('Alpha Movie').first);
+    await tester.scrollUntilVisible(find.text('Reviews'), 200, scrollable: mainScroll());
+    await tapSeen(tester, find.text('ShowShelf').last);
+
+    expect(find.text('Contains spoilers'), findsOneWidget);
+    expect(find.text('The butler did it'), findsNothing);
+    await tapSeen(tester, find.text('Contains spoilers'));
+    expect(find.text('The butler did it'), findsOneWidget);
+
+    // Marking your own review saves the flag.
+    await tapSeen(tester, find.text('Write a review').last);
+    await tester.enterText(find.byType(TextField), 'Twist ending');
+    await tapSeen(tester, find.byType(SsSwitch));
+    await tapSeen(tester, find.text('Post'));
+    expect(store.items.where((r) => r.uid == 'me').single.spoiler, isTrue);
+    expect(find.text('Twist ending'), findsOneWidget); // the author still reads it
+  });
+
   testWidgets('like, dislike and reply on a ShowShelf review', (tester) async {
     final store = FakeReviewStore([
       UserReview(titleId: 'm100', uid: 'other', username: 'otto', displayName: 'Otto', avatar: 1, rating: 5, text: 'Otto loved it', createdAt: DateTime(2024, 1, 2)),

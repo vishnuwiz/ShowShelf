@@ -15,12 +15,16 @@ class UserReview {
     this.createdAt,
     this.updatedAt,
     this.votes = const {},
+    this.spoiler = false,
   });
 
   final String titleId, uid, username, displayName, text;
   final int avatar;
   final int? rating; // 1 to 5 stars, when given
   final DateTime? createdAt, updatedAt;
+
+  /// The author marked the text as giving away the story, so readers see it hidden until they choose to show it.
+  final bool spoiler;
 
   /// Who reacted: voter uid to 1 (like) or -1 (dislike).
   final Map<String, int> votes;
@@ -39,6 +43,7 @@ class UserReview {
     createdAt: createdAt,
     updatedAt: updatedAt,
     votes: v,
+    spoiler: spoiler,
   );
 
   static const maxText = 2000;
@@ -59,6 +64,7 @@ class UserReview {
     'avatar': avatar,
     'rating': rating,
     'text': text,
+    'spoiler': spoiler,
   };
 
   factory UserReview.fromJson(Map<String, dynamic> j) {
@@ -74,6 +80,7 @@ class UserReview {
       createdAt: when(j['createdAt']),
       updatedAt: when(j['updatedAt']),
       votes: parseVotes(j['votes']),
+      spoiler: j['spoiler'] == true,
     );
   }
 }

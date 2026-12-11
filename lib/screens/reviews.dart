@@ -224,8 +224,9 @@ class _ScoreTile extends StatelessWidget {
 
 /// One review as it is drawn, whichever source it came from.
 class _Item {
-  const _Item({required this.author, required this.text, this.rating, this.ratingOf = 10, this.date, this.avatar, this.mine = false});
+  const _Item({required this.author, required this.text, this.rating, this.ratingOf = 10, this.date, this.avatar, this.mine = false, this.spoiler = false});
   final String author, text;
+  final bool spoiler; // the text is hidden from others until they tap to show it
   final String? rating; // already formatted
   final int ratingOf;
   final DateTime? date;
@@ -358,6 +359,7 @@ class _ReviewCard extends StatefulWidget {
 
 class _ReviewCardState extends State<_ReviewCard> {
   bool open = false;
+  bool _revealed = false;
 
   static const _collapsedLines = 5;
 
@@ -366,11 +368,13 @@ class _ReviewCardState extends State<_ReviewCard> {
     final c = Ss.of(context);
     final r = widget.r;
     final style = ts(14, height: 1.5, color: c.text);
+    // Your own spoiler stays readable to you; everyone else taps to show it.
+    final hidden = r.spoiler && !r.mine && !_revealed;
     return LayoutBuilder(
       builder: (context, box) {
         final tp = TextPainter(text: TextSpan(text: r.text, style: style), maxLines: _collapsedLines, textDirection: TextDirection.ltr)
           ..layout(maxWidth: box.maxWidth - 32);
-        final long = tp.didExceedMaxLines;
+        final long = !hidden && tp.didExceedMaxLines;
         tp.dispose();
         return Container(
           padding: const EdgeInsets.all(16),
@@ -404,7 +408,27 @@ class _ReviewCardState extends State<_ReviewCard> {
                 ],
               ),
               const SizedBox(height: 10),
-              Text(r.text, maxLines: open ? null : _collapsedLines, overflow: open ? TextOverflow.visible : TextOverflow.ellipsis, style: style),
+              if (hidden)
+                Tap(
+                  label: 'Contains spoilers. Show review',
+                  onTap: () => setState(() => _revealed = true),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 56),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.cardEdge)),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text('Contains spoilers', style: ts(14, w: FontWeight.w600))),
+                        Text('Show', style: ts(14, w: FontWeight.w600, color: c.accentInk)),
+                      ],
+                    ),
+                  ),
+                )
+              else ...[
+                if (r.spoiler)
+                  Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('Spoilers', style: ts(12, w: FontWeight.w600, color: c.accentInk))),
+                Text(r.text, maxLines: open ? null : _collapsedLines, overflow: open ? TextOverflow.visible : TextOverflow.ellipsis, style: style),
+              ],
               if (long)
                 Tap(
                   label: open ? 'Show less' : 'Read more',
@@ -515,6 +539,7 @@ class _ShelfTabState extends State<_ShelfTab> {
           date: r.createdAt,
           avatar: r.avatar,
           mine: r.uid == uid,
+          spoiler: r.spoiler,
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -635,6 +660,7 @@ class _Composer extends StatefulWidget {
 class _ComposerState extends State<_Composer> {
   late final _text = TextEditingController(text: widget.existing?.text ?? '');
   int? _stars;
+  late bool _spoiler = widget.existing?.spoiler ?? false;
   bool _busy = false;
   String? _error;
 
@@ -675,6 +701,7 @@ class _ComposerState extends State<_Composer> {
           avatar: widget.profile.avatar,
           rating: _stars,
           text: _text.text.trim(),
+          spoiler: _spoiler,
         ),
       );
       if (mounted) widget.onSaved();
@@ -734,6 +761,12 @@ class _ComposerState extends State<_Composer> {
               _error ?? '${_text.text.runes.length} / ${UserReview.maxText}',
               style: ts(12, color: _error == null ? c.sub : c.accentInk),
             ),
+          ),
+          Row(
+            children: [
+              Expanded(child: Text('Contains spoilers', style: ts(14, color: c.text))),
+              SsSwitch(on: _spoiler, label: 'Contains spoilers', onTap: () => setState(() => _spoiler = !_spoiler)),
+            ],
           ),
           const SizedBox(height: 10),
           Row(
