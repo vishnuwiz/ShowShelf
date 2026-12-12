@@ -9,6 +9,7 @@ import '../jikan.dart';
 import '../omdb.dart';
 import '../profile.dart';
 import '../review_store.dart';
+import '../shell.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../tmdb.dart';
@@ -66,7 +67,7 @@ class _ReviewsState extends State<Reviews> {
             key: ValueKey('tmdb${widget.show.id}'),
             load: () async => [
               for (final r in await Tmdb.instance.reviews(widget.show))
-                _Item(author: r.author, text: r.content, rating: r.rating == null ? null : _num(r.rating!), ratingOf: 10, date: r.date),
+                ReviewItem(author: r.author, text: r.content, rating: r.rating == null ? null : _num(r.rating!), ratingOf: 10, date: r.date),
             ],
             empty: 'No reviews yet. TMDB has none for this title.',
             note: 'Reviews are written by TMDB users and are not endorsed by ShowShelf.',
@@ -75,7 +76,7 @@ class _ReviewsState extends State<Reviews> {
             key: ValueKey('mal${widget.show.id}'),
             load: () async => [
               for (final r in await Jikan.instance.reviews(widget.show))
-                _Item(author: r.author, text: r.content, rating: r.score?.toString(), ratingOf: 10, date: r.date),
+                ReviewItem(author: r.author, text: r.content, rating: r.score?.toString(), ratingOf: 10, date: r.date),
             ],
             empty: 'No MyAnimeList reviews found for this title.',
             note: 'Reviews come from MyAnimeList through Jikan. Reviews marked as spoilers are left out.',
@@ -223,8 +224,24 @@ class _ScoreTile extends StatelessWidget {
 // ---- A list of reviews from one source -----------------------------------------------------
 
 /// One review as it is drawn, whichever source it came from.
-class _Item {
-  const _Item({required this.author, required this.text, this.rating, this.ratingOf = 10, this.date, this.avatar, this.mine = false, this.spoiler = false});
+/// What a review card shows. [onAuthor] makes the name and picture tappable (opens that person's page);
+/// [title] adds a line saying which title the review is about, and [onTitle] makes it tappable.
+class ReviewItem {
+  const ReviewItem({
+    required this.author,
+    required this.text,
+    this.rating,
+    this.ratingOf = 10,
+    this.date,
+    this.avatar,
+    this.mine = false,
+    this.spoiler = false,
+    this.title,
+    this.onAuthor,
+    this.onTitle,
+  });
+  final String? title;
+  final VoidCallback? onAuthor, onTitle;
   final String author, text;
   final bool spoiler; // the text is hidden from others until they tap to show it
   final String? rating; // already formatted
@@ -237,7 +254,7 @@ class _Item {
 /// Loads reviews with a skeleton, an empty state and a retry, and pages them three at a time.
 class _FeedTab extends StatefulWidget {
   const _FeedTab({super.key, required this.load, required this.empty, required this.note});
-  final Future<List<_Item>> Function() load;
+  final Future<List<ReviewItem>> Function() load;
   final String empty, note;
 
   @override
@@ -245,17 +262,17 @@ class _FeedTab extends StatefulWidget {
 }
 
 class _FeedTabState extends State<_FeedTab> {
-  late Future<List<_Item>> _future = widget.load();
+  late Future<List<ReviewItem>> _future = widget.load();
   int _shown = 3;
 
   @override
   Widget build(BuildContext context) {
     final c = Ss.of(context);
-    return FutureBuilder<List<_Item>>(
+    return FutureBuilder<List<ReviewItem>>(
       future: _future,
       builder: (context, snap) {
         final loading = snap.connectionState != ConnectionState.done;
-        final list = snap.data ?? const <_Item>[];
+        final list = snap.data ?? const <ReviewItem>[];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -274,7 +291,7 @@ class _FeedTabState extends State<_FeedTab> {
                 ),
               )
             else ...[
-              for (final r in list.take(_shown)) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: _ReviewCard(r)),
+              for (final r in list.take(_shown)) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: ReviewCard(r)),
               if (list.length > _shown) _MoreButton(onTap: () => setState(() => _shown += 5)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
@@ -346,18 +363,20 @@ class _ErrorCard extends StatelessWidget {
   }
 }
 
-class _ReviewCard extends StatefulWidget {
-  const _ReviewCard(this.r, {this.actions});
-  final _Item r;
+Widget _tapIf(VoidCallback? onTap, String label, Widget child) => onTap == null ? child : Tap(label: label, onTap: onTap, child: child);
+
+class ReviewCard extends StatefulWidget {
+  const ReviewCard(this.r, {this.actions});
+  final ReviewItem r;
 
   /// Buttons under the text, such as Edit and Delete on your own review.
   final Widget? actions;
 
   @override
-  State<_ReviewCard> createState() => _ReviewCardState();
+  State<ReviewCard> createState() => _ReviewCardState();
 }
 
-class _ReviewCardState extends State<_ReviewCard> {
+class _ReviewCardState extends State<ReviewCard> {
   bool open = false;
   bool _revealed = false;
 
@@ -384,29 +403,45 @@ class _ReviewCardState extends State<_ReviewCard> {
             children: [
               Row(
                 children: [
-                  if (r.avatar != null)
-                    ProfileAvatar(r.avatar!, size: 36)
-                  else
-                    Container(
-                      width: 36,
-                      height: 36,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: c.accent),
-                      child: Text(String.fromCharCode(r.author.runes.first).toUpperCase(), style: ts(15, w: FontWeight.w700, color: c.onAccent)),
-                    ),
-                  const SizedBox(width: 10),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(r.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(14, w: FontWeight.w600)),
-                        if (r.mine || r.date != null) Text([if (r.mine) 'Your review', if (r.date != null) fmtDate(r.date!)].join(' · '), style: ts(12, color: c.sub)),
-                      ],
+                    child: _tapIf(
+                      r.onAuthor,
+                      'Open ${r.author}\'s page',
+                      Row(
+                        children: [
+                          if (r.avatar != null)
+                            ProfileAvatar(r.avatar!, size: 36)
+                          else
+                            Container(
+                              width: 36,
+                              height: 36,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: c.accent),
+                              child: Text(String.fromCharCode(r.author.runes.first).toUpperCase(), style: ts(15, w: FontWeight.w700, color: c.onAccent)),
+                            ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(r.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(14, w: FontWeight.w600)),
+                                if (r.mine || r.date != null) Text([if (r.mine) 'Your review', if (r.date != null) fmtDate(r.date!)].join(' · '), style: ts(12, color: c.sub)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   if (r.rating != null) Semantics(label: 'Rated ${r.rating} out of ${r.ratingOf}', child: Rating(r.rating!)),
                 ],
               ),
+              if (r.title != null)
+                _tapIf(
+                  r.onTitle,
+                  'Open ${r.title}',
+                  Padding(padding: const EdgeInsets.only(top: 8), child: Text('on ${r.title}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: FontWeight.w600, color: c.accentInk))),
+                ),
               const SizedBox(height: 10),
               if (hidden)
                 Tap(
@@ -531,7 +566,7 @@ class _ShelfTabState extends State<_ShelfTab> {
         List<ReviewReply> repliesTo(UserReview r) => [for (final x in replies) if (x.reviewId == r.id) x];
         final mine = [for (final r in all) if (r.uid == uid) r].firstOrNull;
         final others = [for (final r in all) if (r.uid != uid) r];
-        _Item item(UserReview r) => _Item(
+        ReviewItem item(UserReview r) => ReviewItem(
           author: r.displayName.isEmpty ? '@${r.username}' : r.displayName,
           text: r.text,
           rating: r.rating?.toString(),
@@ -540,6 +575,7 @@ class _ShelfTabState extends State<_ShelfTab> {
           avatar: r.avatar,
           mine: r.uid == uid,
           spoiler: r.spoiler,
+          onAuthor: r.uid == uid ? null : () => openReviewer(context, r),
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -577,7 +613,7 @@ class _ShelfTabState extends State<_ShelfTab> {
               if (mine != null && !_writing)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                  child: _ReviewCard(
+                  child: ReviewCard(
                     item(mine),
                     actions: ReviewSocial(
                       review: mine,
@@ -630,7 +666,7 @@ class _ShelfTabState extends State<_ShelfTab> {
               for (final r in others.take(_shown))
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                  child: _ReviewCard(
+                  child: ReviewCard(
                     item(r),
                     actions: ReviewSocial(review: r, replies: repliesTo(r), uid: uid, profile: profile, titleName: widget.show.title, onChanged: _reload),
                   ),
@@ -702,6 +738,7 @@ class _ComposerState extends State<_Composer> {
           rating: _stars,
           text: _text.text.trim(),
           spoiler: _spoiler,
+          titleName: widget.show.title,
         ),
       );
       if (mounted) widget.onSaved();

@@ -542,6 +542,44 @@ void main() {
     expect(find.text('Twist ending'), findsOneWidget); // the author still reads it
   });
 
+  testWidgets('follow a reviewer and read their reviews in Friends', (tester) async {
+    final store = FakeReviewStore([
+      UserReview(titleId: 'm100', uid: 'other', username: 'otto', displayName: 'Otto', avatar: 1, text: 'Otto loved it', titleName: 'Alpha Movie', createdAt: DateTime(2024, 1, 2)),
+      UserReview(titleId: 'm100', uid: 'third', username: 'thea', displayName: 'Thea', avatar: 2, text: 'Thea not followed', createdAt: DateTime(2024, 1, 3)),
+    ]);
+    final before = ReviewStore.instance;
+    ReviewStore.instance = store;
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    await tapTab(tester, 'Discover');
+    await tapSeen(tester, find.text('Alpha Movie').first);
+    await tester.scrollUntilVisible(find.text('Reviews'), 200, scrollable: mainScroll());
+    await tapSeen(tester, find.text('ShowShelf').last);
+
+    await tapSeen(tester, find.text('Otto'));
+    expect(find.text('@otto'), findsOneWidget);
+    await tapSeen(tester, find.text('Follow'));
+    expect(store.follows.single.followee, 'other');
+    expect(store.follows.single.follower, 'me');
+    expect(find.text('Following'), findsOneWidget);
+    await tapSeen(tester, find.text('Following'));
+    expect(store.follows, isEmpty);
+    await tapSeen(tester, find.text('Follow'));
+    expect(store.follows, hasLength(1));
+
+    // Back to Home, then the Friends feed shows Otto's review but not Thea's.
+    for (final e in find.byType(Navigator).evaluate().toList()) {
+      (e as StatefulElement).state is NavigatorState ? (e.state as NavigatorState).popUntil((r) => r.isFirst) : null;
+    }
+    await tester.pumpAndSettle();
+    await tapTab(tester, 'Home');
+    await tapSeen(tester, find.byWidgetPredicate((w) => w is IconBtn && w.label == 'Friends'));
+    expect(find.text('Following 1'), findsOneWidget);
+    expect(find.text('Otto loved it'), findsOneWidget);
+    expect(find.text('on Alpha Movie'), findsOneWidget);
+    expect(find.text('Thea not followed'), findsNothing);
+  });
+
   testWidgets('like, dislike and reply on a ShowShelf review', (tester) async {
     final store = FakeReviewStore([
       UserReview(titleId: 'm100', uid: 'other', username: 'otto', displayName: 'Otto', avatar: 1, rating: 5, text: 'Otto loved it', createdAt: DateTime(2024, 1, 2)),

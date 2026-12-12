@@ -16,6 +16,7 @@ import '../ui/kit.dart';
 import '../ui/reel.dart';
 import '../ui/web_frame.dart';
 import 'activity.dart';
+import 'people.dart';
 import 'suggestions.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -71,6 +72,7 @@ class HomeScreen extends StatelessWidget {
               ),
               IconBtn(I.search, label: 'Search', onTap: () => openSearch(context)),
               const SizedBox(width: 8),
+              const FriendsButton(),
               const ActivityButton(),
               IconBtn(
                 I.bell,
@@ -287,7 +289,7 @@ class HomeScreen extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: ListView(padding: const EdgeInsets.only(top: 28, bottom: 32), children: [Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(mainAxisAlignment: MainAxisAlignment.end, children: const [ActivityButton()])), ...greet, ...cont, ...picks, ...recentW])),
+        Expanded(child: ListView(padding: const EdgeInsets.only(top: 28, bottom: 32), children: [Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(mainAxisAlignment: MainAxisAlignment.end, children: const [FriendsButton(), ActivityButton()])), ...greet, ...cont, ...picks, ...recentW])),
         SizedBox(width: 380, child: ListView(padding: const EdgeInsets.only(top: 28, bottom: 32), children: [...upn, ...lib])),
       ],
     );

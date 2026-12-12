@@ -453,6 +453,7 @@ class FakeReviewStore implements ReviewStore {
       rating: r.rating,
       text: r.text,
       spoiler: r.spoiler,
+      titleName: r.titleName,
       createdAt: DateTime.now(),
     ));
   }
@@ -555,6 +556,32 @@ class FakeReviewStore implements ReviewStore {
     replies.removeWhere((x) => mine.contains(x.reviewId) || x.uid == uid);
     activity.removeWhere((x) => x.to == uid);
     items.removeWhere((x) => x.uid == uid);
+    follows.removeWhere((x) => x.follower == uid);
+  }
+
+  final List<Follow> follows = [];
+
+  @override
+  Future<void> follow(Follow f) async {
+    if (failSocial) throw Exception('offline');
+    follows.removeWhere((x) => x.id == f.id);
+    follows.add(f);
+  }
+
+  @override
+  Future<void> unfollow(String follower, String followee) async {
+    if (failSocial) throw Exception('offline');
+    follows.removeWhere((x) => x.follower == follower && x.followee == followee);
+  }
+
+  @override
+  Future<List<Follow>> following(String uid) async => [for (final f in follows.reversed) if (f.follower == uid) f];
+
+  @override
+  Future<List<UserReview>> reviewsBy(List<String> uids, {int limit = 50}) async {
+    final out = [for (final r in items) if (uids.contains(r.uid)) r];
+    out.sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
+    return out.take(limit).toList();
   }
 }
 

@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data.dart';
 import 'haptics.dart';
+import 'review_store.dart';
 import 'screens/activity.dart';
 import 'screens/calendar.dart';
 import 'screens/details.dart';
 import 'screens/discover.dart';
 import 'screens/home.dart';
 import 'screens/library.dart';
+import 'screens/people.dart';
 import 'screens/person.dart';
 import 'screens/profile.dart';
 import 'screens/search.dart';
@@ -64,6 +66,19 @@ Future<void> openTitle(BuildContext context, String id) async {
 
 /// Replies and likes on your reviews. Completes when the screen is closed.
 Future<void> openActivity(BuildContext context) => Navigator.of(context).push(_route(const ActivityScreen()));
+
+/// A reviewer's page: their reviews and a Follow button.
+Future<void> openReviewer(BuildContext context, UserReview r) => Navigator.of(context).push(
+  _route(ReviewerScreen(uid: r.uid, username: r.username, displayName: r.displayName, avatar: r.avatar)),
+);
+
+/// The page of someone you follow.
+Future<void> openFollowed(BuildContext context, Follow f) => Navigator.of(context).push(
+  _route(ReviewerScreen(uid: f.followee, username: f.username, displayName: f.displayName, avatar: f.avatar)),
+);
+
+/// The people you follow and what they have reviewed lately.
+Future<void> openFriends(BuildContext context) => Navigator.of(context).push(_route(const FriendsScreen()));
 
 /// Cast and crew page: everything one person is credited on.
 void openPerson(BuildContext context, Person p) => Navigator.of(context).push(_route(PersonScreen(person: p)));

@@ -31,9 +31,10 @@ service cloud.firestore {
     // only the author can write or delete theirs.
     match /reviews/{id} {
       function valid(d) {
-        return d.keys().hasOnly(['titleId', 'uid', 'username', 'displayName', 'avatar', 'rating', 'text', 'createdAt', 'updatedAt', 'votes', 'spoiler'])
+        return d.keys().hasOnly(['titleId', 'uid', 'username', 'displayName', 'avatar', 'rating', 'text', 'createdAt', 'updatedAt', 'votes', 'spoiler', 'titleName'])
           && (!('votes' in d) || d.votes is map)
           && (!('spoiler' in d) || d.spoiler is bool)
+          && (!('titleName' in d) || (d.titleName is string && d.titleName.size() <= 200))
           && d.titleId is string && d.titleId.matches('^[mt][0-9]+$')
           && d.uid == request.auth.uid
           && id == d.titleId + '_' + request.auth.uid
@@ -114,6 +115,21 @@ service cloud.firestore {
         && request.resource.data.snippet is string && request.resource.data.snippet.size() <= 120
         && request.resource.data.read == false
         && request.resource.data.createdAt == request.time;
+    }
+    // Follows, at follows/{follower}_{followee}. Anyone signed in can read them; you can only start or stop
+    // following as yourself, and never yourself.
+    match /follows/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['follower', 'followee', 'username', 'displayName', 'avatar', 'createdAt'])
+        && request.resource.data.follower == request.auth.uid
+        && request.resource.data.followee is string && request.resource.data.followee != request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.followee
+        && request.resource.data.username is string && request.resource.data.username.size() <= 20
+        && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 30
+        && request.resource.data.avatar is int
+        && request.resource.data.createdAt == request.time;
+      allow delete: if request.auth != null && resource.data.follower == request.auth.uid;
     }
     match /{document=**} {
       allow read, write: if false;
