@@ -569,7 +569,8 @@ void main() {
 
     // Back to Home, then the Friends feed shows Otto's review but not Thea's.
     for (final e in find.byType(Navigator).evaluate().toList()) {
-      (e as StatefulElement).state is NavigatorState ? (e.state as NavigatorState).popUntil((r) => r.isFirst) : null;
+      final nav = (e as StatefulElement).state;
+      if (nav is NavigatorState) nav.popUntil((r) => r.isFirst);
     }
     await tester.pumpAndSettle();
     await tapTab(tester, 'Home');
