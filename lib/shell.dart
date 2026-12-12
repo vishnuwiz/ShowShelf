@@ -18,6 +18,7 @@ import 'screens/profile.dart';
 import 'screens/search.dart';
 import 'screens/settings.dart';
 import 'screens/stats.dart';
+import 'screens/year_review.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'tmdb.dart';
@@ -88,6 +89,7 @@ void openSearch(BuildContext context, [String query = '']) => Navigator.of(conte
 /// Settings and its two sub-screens, pushed on the current tab so the nav bar stays.
 void openSettings(BuildContext context) => Navigator.of(context).push(_route(const SettingsScreen()));
 void openAppearance(BuildContext context) => Navigator.of(context).push(_route(const AppearanceScreen()));
+void openYearReview(BuildContext context) => Navigator.of(context).push(_route(const YearReviewScreen()));
 void openStats(BuildContext context) => Navigator.of(context).push(_route(const StatsScreen()));
 void openRegion(BuildContext context) => Navigator.of(context).push(_route(const RegionScreen()));
 void openDataSync(BuildContext context) => Navigator.of(context).push(_route(const DataSyncScreen()));

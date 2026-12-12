@@ -193,3 +193,96 @@ String fmtMinutes(int minutes) {
   final tenths = (h * 10).round();
   return tenths % 10 == 0 ? '${tenths ~/ 10} h' : '${tenths / 10} h';
 }
+
+/// A calendar year of watching, for the Year in review screen.
+class YearReview {
+  const YearReview({
+    required this.year,
+    required this.minutes,
+    required this.titles,
+    required this.films,
+    required this.episodes,
+    required this.longestStreak,
+    required this.activeDays,
+    this.topGenre,
+    this.topTitle,
+    this.topActor,
+    this.busiestMonth,
+  });
+  final int year, minutes, titles, films, episodes, longestStreak, activeDays;
+
+  /// The genre with the most watch time, the title you spent most time on, the actor in most of your titles
+  /// and the month (1 to 12) with the most watch time. Null when there is nothing to base them on.
+  final String? topGenre, topTitle, topActor;
+  final int? busiestMonth;
+
+  bool get isEmpty => minutes == 0 && episodes == 0 && films == 0;
+
+  /// A few lines to paste into a message.
+  String summary() {
+    const mo = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return [
+      'My $year on ShowShelf',
+      '${fmtMinutes(minutes)} watched across $titles ${titles == 1 ? 'title' : 'titles'} ($films ${films == 1 ? 'film' : 'films'}, $episodes ${episodes == 1 ? 'episode' : 'episodes'})',
+      if (topGenre != null) 'Top genre: $topGenre',
+      if (topTitle != null) 'Most watched: $topTitle',
+      if (topActor != null) 'Most-seen actor: $topActor',
+      if (busiestMonth != null) 'Busiest month: ${mo[busiestMonth! - 1]}',
+      'Longest streak: $longestStreak ${longestStreak == 1 ? 'day' : 'days'}',
+    ].join('\n');
+  }
+}
+
+/// Years that have anything watched with a date, newest first.
+List<int> reviewYears(Iterable<WatchEvent> events) => ({for (final e in events) ?e.when?.year}.toList()..sort((a, b) => b.compareTo(a)));
+
+/// What you watched in [year]. Only events with a date count, since an undated one cannot be placed in a year.
+YearReview yearReview(Iterable<WatchEvent> events, int year) {
+  final inYear = [for (final e in events) if (e.when?.year == year) e];
+  final stats = computeStats(inYear, DateTime(year, 12, 31));
+  final perShow = <String, int>{};
+  final shows = <String, Show>{};
+  final perMonth = List.filled(12, 0);
+  var films = 0, episodes = 0, minutes = 0;
+  for (final e in inYear) {
+    minutes += e.minutes;
+    perShow[e.show.id] = (perShow[e.show.id] ?? 0) + e.minutes;
+    shows[e.show.id] = e.show;
+    perMonth[e.when!.month - 1] += e.minutes;
+    if (e.show.isMovie) {
+      films++;
+    } else {
+      episodes++;
+    }
+  }
+  String? top;
+  var topMin = 0;
+  perShow.forEach((id, m) {
+    if (m > topMin) {
+      topMin = m;
+      top = shows[id]!.title;
+    }
+  });
+  final actors = <String, int>{};
+  for (final t in shows.values) {
+    for (final n in t.castNames.take(5)) {
+      actors[n] = (actors[n] ?? 0) + 1;
+    }
+  }
+  final actorList = actors.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+  final best = perMonth.fold(0, (a, b) => a > b ? a : b);
+  return YearReview(
+    year: year,
+    minutes: minutes,
+    titles: shows.length,
+    films: films,
+    episodes: episodes,
+    longestStreak: stats.longestStreak,
+    activeDays: stats.activeDays,
+    topGenre: stats.genres.isEmpty ? null : stats.genres.first.$1,
+    topTitle: top,
+    // One appearance is not a pattern, so an actor needs at least two titles.
+    topActor: actorList.isNotEmpty && actorList.first.value >= 2 ? actorList.first.key : null,
+    busiestMonth: best == 0 ? null : perMonth.indexOf(best) + 1,
+  );
+}
