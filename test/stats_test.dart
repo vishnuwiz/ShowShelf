@@ -104,4 +104,40 @@ void main() {
     expect(shelfCounts(s).map((r) => r.$3), [2, 0, 1, 0, 1]);
     expect(ratingCounts(s), [0, 1, 0, 0, 2]);
   });
+
+  group('year in review', () {
+    const show = Show(id: 't1', kind: Kind.series, title: 'Long Show', pt: 'L', year: 2020, genre: 'Drama', r: 0, h: 0, v: 0, dir: '', syn: '', castNames: ['Ann', 'Bob']);
+    const film = Show(id: 'm1', kind: Kind.movie, title: 'Film', pt: 'F', year: 2020, genre: 'Comedy', r: 0, h: 0, v: 0, dir: '', syn: '', run: 100, castNames: ['Ann']);
+
+    test('counts only the chosen year and finds the highlights', () {
+      final events = [
+        ev(show, 50, DateTime(2025, 3, 1)),
+        ev(show, 50, DateTime(2025, 3, 2)),
+        ev(show, 50, DateTime(2025, 3, 3)),
+        ev(film, 100, DateTime(2025, 7, 9)),
+        ev(film, 100, DateTime(2024, 5, 5)), // another year
+        ev(film, 100, null), // undated: in no year
+      ];
+      expect(reviewYears(events), [2025, 2024]);
+      final r = yearReview(events, 2025);
+      expect(r.minutes, 250);
+      expect(r.titles, 2);
+      expect(r.films, 1);
+      expect(r.episodes, 3);
+      expect(r.longestStreak, 3);
+      expect(r.topTitle, 'Long Show');
+      expect(r.topGenre, 'Drama');
+      expect(r.topActor, 'Ann'); // in both titles
+      expect(r.busiestMonth, 3);
+      expect(r.summary(), contains('My 2025 on ShowShelf'));
+      expect(r.summary(), contains('Busiest month: March'));
+    });
+
+    test('an empty year, and one title is not enough for a top actor', () {
+      expect(yearReview([ev(show, 50, DateTime(2024, 1, 1))], 2025).isEmpty, isTrue);
+      final one = yearReview([ev(show, 50, DateTime(2025, 1, 1))], 2025);
+      expect(one.topActor, isNull);
+      expect(one.titles, 1);
+    });
+  });
 }

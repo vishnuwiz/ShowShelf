@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../data.dart';
+import '../shell.dart';
 import '../state.dart';
 import '../stats.dart';
 import '../theme.dart';
@@ -73,6 +74,8 @@ class StatsScreen extends StatelessWidget {
         else ...[
           const SizedBox(height: 16),
           px(_Total(stats)),
+          const SizedBox(height: 12),
+          px(SsButton(label: 'Year in review', secondary: true, onTap: () => openYearReview(context))),
           const SizedBox(height: 12),
           px(
             Row(

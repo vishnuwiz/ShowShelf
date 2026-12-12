@@ -15,12 +15,20 @@ class UserReview {
     this.createdAt,
     this.updatedAt,
     this.votes = const {},
+    this.spoiler = false,
+    this.titleName = '',
   });
 
   final String titleId, uid, username, displayName, text;
+
+  /// The title's name when it was written, so a feed can say what the review is about. Empty on older reviews.
+  final String titleName;
   final int avatar;
   final int? rating; // 1 to 5 stars, when given
   final DateTime? createdAt, updatedAt;
+
+  /// The author marked the text as giving away the story, so readers see it hidden until they choose to show it.
+  final bool spoiler;
 
   /// Who reacted: voter uid to 1 (like) or -1 (dislike).
   final Map<String, int> votes;
@@ -39,6 +47,8 @@ class UserReview {
     createdAt: createdAt,
     updatedAt: updatedAt,
     votes: v,
+    spoiler: spoiler,
+    titleName: titleName,
   );
 
   static const maxText = 2000;
@@ -59,6 +69,8 @@ class UserReview {
     'avatar': avatar,
     'rating': rating,
     'text': text,
+    'spoiler': spoiler,
+    'titleName': titleName,
   };
 
   factory UserReview.fromJson(Map<String, dynamic> j) {
@@ -74,6 +86,8 @@ class UserReview {
       createdAt: when(j['createdAt']),
       updatedAt: when(j['updatedAt']),
       votes: parseVotes(j['votes']),
+      spoiler: j['spoiler'] == true,
+      titleName: j['titleName'] as String? ?? '',
     );
   }
 }
@@ -220,6 +234,28 @@ class ActivityItem {
   );
 }
 
+/// One person following another. Stores a copy of the followed person's public name and picture,
+/// taken from their reviews, so the Following list needs no profile read.
+class Follow {
+  const Follow({required this.follower, required this.followee, required this.username, required this.displayName, required this.avatar, this.createdAt});
+  final String follower, followee, username, displayName;
+  final int avatar;
+  final DateTime? createdAt;
+
+  String get id => '${follower}_$followee';
+
+  Map<String, dynamic> toJson() => {'follower': follower, 'followee': followee, 'username': username, 'displayName': displayName, 'avatar': avatar};
+
+  factory Follow.fromJson(Map<String, dynamic> j) => Follow(
+    follower: j['follower'] as String? ?? '',
+    followee: j['followee'] as String? ?? '',
+    username: j['username'] as String? ?? '',
+    displayName: j['displayName'] as String? ?? '',
+    avatar: (j['avatar'] as num?)?.toInt() ?? 0,
+    createdAt: j['createdAt'] is Timestamp ? (j['createdAt'] as Timestamp).toDate() : null,
+  );
+}
+
 /// Where ShowShelf reviews are kept. [FirestoreReviewStore] is the real one.
 /// The default does nothing and says it is unavailable, so the section is hidden until
 /// the app root installs a real store (and tests install a fake).
@@ -260,6 +296,17 @@ abstract class ReviewStore {
 
   /// Marks everything in [items] as seen.
   Future<void> markActivityRead(List<ActivityItem> items);
+
+  /// Starts following [f.followee] as [f.follower].
+  Future<void> follow(Follow f);
+
+  Future<void> unfollow(String follower, String followee);
+
+  /// Everyone [uid] follows, newest first.
+  Future<List<Follow>> following(String uid);
+
+  /// The latest reviews written by any of [uids], newest first, at most [limit].
+  Future<List<UserReview>> reviewsBy(List<String> uids, {int limit = 50});
 }
 
 class NoReviewStore implements ReviewStore {
@@ -290,6 +337,14 @@ class NoReviewStore implements ReviewStore {
   Future<List<ActivityItem>> activityFor(String uid) async => const [];
   @override
   Future<void> markActivityRead(List<ActivityItem> items) async {}
+  @override
+  Future<void> follow(Follow f) async {}
+  @override
+  Future<void> unfollow(String follower, String followee) async {}
+  @override
+  Future<List<Follow>> following(String uid) async => const [];
+  @override
+  Future<List<UserReview>> reviewsBy(List<String> uids, {int limit = 50}) async => const [];
 }
 
 class FirestoreReviewStore implements ReviewStore {
@@ -354,6 +409,35 @@ class FirestoreReviewStore implements ReviewStore {
     await _deleteAll(mine.docs);
     await _deleteAll((await _replies.where('uid', isEqualTo: uid).get()).docs);
     await _deleteAll((await _activity.where('to', isEqualTo: uid).get()).docs);
+    await _deleteAll((await _follows.where('follower', isEqualTo: uid).get()).docs);
+  }
+
+  CollectionReference<Map<String, dynamic>> get _follows => _db.collection('follows');
+
+  @override
+  Future<void> follow(Follow f) => _follows.doc(f.id).set({...f.toJson(), 'createdAt': FieldValue.serverTimestamp()});
+
+  @override
+  Future<void> unfollow(String follower, String followee) => _follows.doc('${follower}_$followee').delete();
+
+  @override
+  Future<List<Follow>> following(String uid) async {
+    final snap = await _follows.where('follower', isEqualTo: uid).limit(200).get();
+    final out = [for (final d in snap.docs) Follow.fromJson(d.data())];
+    out.sort((a, b) => (b.createdAt ?? DateTime.now()).compareTo(a.createdAt ?? DateTime.now()));
+    return out;
+  }
+
+  @override
+  Future<List<UserReview>> reviewsBy(List<String> uids, {int limit = 50}) async {
+    final out = <UserReview>[];
+    // `whereIn` takes ten values at a time. No ordering in the query, so no composite index is needed.
+    for (var i = 0; i < uids.length; i += 10) {
+      final snap = await _col.where('uid', whereIn: uids.sublist(i, i + 10 > uids.length ? uids.length : i + 10)).limit(200).get();
+      out.addAll([for (final d in snap.docs) UserReview.fromJson(d.data())]);
+    }
+    out.sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
+    return out.take(limit).toList();
   }
 
   CollectionReference<Map<String, dynamic>> get _activity => _db.collection('activity');

@@ -8,6 +8,7 @@ import 'package:showshelf/auth_service.dart';
 import 'package:showshelf/cloud_store.dart';
 import 'package:showshelf/data.dart';
 import 'package:showshelf/profile.dart';
+import 'package:showshelf/list_store.dart';
 import 'package:showshelf/region.dart';
 import 'package:showshelf/review_store.dart';
 import 'package:showshelf/tmdb.dart';
@@ -452,6 +453,8 @@ class FakeReviewStore implements ReviewStore {
       avatar: r.avatar,
       rating: r.rating,
       text: r.text,
+      spoiler: r.spoiler,
+      titleName: r.titleName,
       createdAt: DateTime.now(),
     ));
   }
@@ -554,6 +557,32 @@ class FakeReviewStore implements ReviewStore {
     replies.removeWhere((x) => mine.contains(x.reviewId) || x.uid == uid);
     activity.removeWhere((x) => x.to == uid);
     items.removeWhere((x) => x.uid == uid);
+    follows.removeWhere((x) => x.follower == uid);
+  }
+
+  final List<Follow> follows = [];
+
+  @override
+  Future<void> follow(Follow f) async {
+    if (failSocial) throw Exception('offline');
+    follows.removeWhere((x) => x.id == f.id);
+    follows.add(f);
+  }
+
+  @override
+  Future<void> unfollow(String follower, String followee) async {
+    if (failSocial) throw Exception('offline');
+    follows.removeWhere((x) => x.follower == follower && x.followee == followee);
+  }
+
+  @override
+  Future<List<Follow>> following(String uid) async => [for (final f in follows.reversed) if (f.follower == uid) f];
+
+  @override
+  Future<List<UserReview>> reviewsBy(List<String> uids, {int limit = 50}) async {
+    final out = [for (final r in items) if (uids.contains(r.uid)) r];
+    out.sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
+    return out.take(limit).toList();
   }
 }
 
@@ -600,4 +629,39 @@ class FakeGeocoder implements ReverseGeocoder {
   RegionLocator.instance = RegionLocator(position: p, geocoder: g);
   addTearDown(() => RegionLocator.instance = before);
   return (p, g);
+}
+
+/// Lists held in memory, so tests need no Firestore.
+class FakeListStore implements ListStore {
+  FakeListStore([List<ShowList> initial = const []]) : lists = [...initial];
+  final List<ShowList> lists;
+  int _next = 1;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<List<ShowList>> mine(String uid) async => [for (final l in lists.reversed) if (l.owner == uid) l];
+
+  @override
+  Future<ShowList?> byId(String id) async {
+    for (final l in lists) {
+      if (l.id == id && l.isPublic) return l;
+    }
+    return null;
+  }
+
+  @override
+  Future<ShowList> save(ShowList list) async {
+    final saved = list.id.isEmpty ? list.copyWith(id: 'list${_next++}') : list;
+    lists.removeWhere((x) => x.id == saved.id);
+    lists.add(saved);
+    return saved;
+  }
+
+  @override
+  Future<void> delete(String id) async => lists.removeWhere((x) => x.id == id);
+
+  @override
+  Future<void> deleteAllBy(String uid) async => lists.removeWhere((x) => x.owner == uid);
 }

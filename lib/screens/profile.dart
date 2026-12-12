@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../account.dart';
 import '../data.dart';
+import '../list_store.dart';
 import '../profile.dart';
 import '../shell.dart';
 import '../state.dart';
@@ -125,6 +126,8 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
               ],
             ],
             const SizedBox(height: 24),
+            px(const _ListsLink()),
+            const SizedBox(height: 12),
             px(
               Tap(
                 label: 'Settings. Account, appearance, data',
@@ -267,6 +270,49 @@ class _NumbersCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: cardDeco(c, kRCard),
       child: Column(children: [row(0), Container(height: 1, color: c.line), row(2)]),
+    );
+  }
+}
+
+/// The way into Lists. Hidden when signed out or when lists are unavailable.
+class _ListsLink extends StatelessWidget {
+  const _ListsLink();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ListStore.instance.available || AccountScope.maybeOf(context)?.user == null) return const SizedBox.shrink();
+    final c = Ss.of(context);
+    return Tap(
+      label: 'Lists. Make lists of titles and share them',
+      press: false,
+      onTap: () => openLists(context),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 64),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: cardDeco(c, kRCard),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: c.isDark ? c.bg2 : c.bg, borderRadius: BorderRadius.circular(12)),
+              child: Ic(I.list, size: 20, color: c.text),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Lists', style: ts(16, w: FontWeight.w600)),
+                  Text('Make lists and share them', style: ts(13, color: c.sub)),
+                ],
+              ),
+            ),
+            Ic(I.chevR, size: 20, color: c.sub),
+          ],
+        ),
+      ),
     );
   }
 }
