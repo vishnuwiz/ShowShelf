@@ -85,7 +85,11 @@ class _ListsScreenState extends State<ListsScreen> {
     super.dispose();
   }
 
-  void _reload(String uid) => setState(() => _future = ListStore.instance.mine(uid));
+  void _reload(String uid) {
+    setState(() {
+      _future = ListStore.instance.mine(uid);
+    });
+  }
 
   Future<void> _create(String uid) async {
     final err = ShowList.nameError(_name.text);

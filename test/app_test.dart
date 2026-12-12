@@ -357,6 +357,7 @@ void main() {
     await tester.tap(find.text('Watch stats'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Genre split'), 300, scrollable: mainScroll());
+    await tester.scrollUntilVisible(find.text('Drama'), 300, scrollable: mainScroll());
     expect(find.text('Drama'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Ana Actor'), 300, scrollable: mainScroll());
     expect(find.text('Most-watched actors'), findsOneWidget);
