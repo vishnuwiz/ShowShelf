@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:showshelf/auth_service.dart';
 import 'package:showshelf/data.dart';
 import 'package:showshelf/haptics.dart';
+import 'package:showshelf/list_store.dart';
 import 'package:showshelf/main.dart';
 import 'package:showshelf/omdb.dart';
 import 'package:showshelf/profile.dart';
@@ -579,6 +580,68 @@ void main() {
     expect(find.text('Otto loved it'), findsOneWidget);
     expect(find.text('on Alpha Movie'), findsOneWidget);
     expect(find.text('Thea not followed'), findsNothing);
+  });
+
+  testWidgets('add a title to a new list from its page', (tester) async {
+    final store = FakeListStore();
+    final before = ListStore.instance;
+    ListStore.instance = store;
+    addTearDown(() => ListStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    await tapTab(tester, 'Discover');
+    await tapSeen(tester, find.text('Alpha Movie').first);
+    await tester.scrollUntilVisible(find.text('Add to list'), 200, scrollable: mainScroll());
+    await tapSeen(tester, find.text('Add to list'));
+
+    await tester.enterText(find.byType(TextField), '   ');
+    await tapSeen(tester, find.text('Create'));
+    expect(find.text('Give the list a name.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Faves');
+    await tapSeen(tester, find.text('Create'));
+    expect(store.lists.single.name, 'Faves');
+    expect(store.lists.single.items.single.id, 'm100');
+    expect(store.lists.single.isPublic, isFalse);
+
+    // Tapping the list takes the title out again.
+    await tapSeen(tester, find.text('Faves'));
+    expect(store.lists.single.items, isEmpty);
+  });
+
+  testWidgets('share, edit and open lists', (tester) async {
+    final store = FakeListStore([
+      const ShowList(id: 'mine1', owner: 'me', ownerName: 'tester', name: 'Faves', items: [ListItem(id: 'm100', title: 'Alpha Movie', year: 2020)]),
+      const ShowList(id: 'abc123def456', owner: 'other', ownerName: 'otto', name: 'Otto picks', isPublic: true, items: [ListItem(id: 'm555', title: 'Zed Film')]),
+    ]);
+    final before = ListStore.instance;
+    ListStore.instance = store;
+    addTearDown(() => ListStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    await tapTab(tester, 'Profile');
+    await tapSeen(tester, find.text('Make lists and share them'));
+    expect(find.text('Faves'), findsOneWidget);
+
+    // Someone else's list opens by its code, read-only.
+    await tester.enterText(find.byType(TextField).last, 'nope');
+    await tapSeen(tester, find.text('Open'));
+    expect(find.text('No list with that code, or it is private.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'abc123def456');
+    await tapSeen(tester, find.text('Open'));
+    expect(find.text('Otto picks'), findsWidgets);
+    expect(find.text('Zed Film'), findsOneWidget);
+    expect(find.text('Delete list'), findsNothing);
+    await tapSeen(tester, find.byWidgetPredicate((w) => w is IconBtn && w.label == 'Back'));
+
+    // Your own list: share it, take a title out, delete it.
+    await tapSeen(tester, find.text('Faves'));
+    expect(find.text('Copy share code'), findsNothing);
+    await tapSeen(tester, find.byType(SsSwitch));
+    expect(store.lists.firstWhere((l) => l.id == 'mine1').isPublic, isTrue);
+    expect(find.text('Copy share code'), findsOneWidget);
+    await tapSeen(tester, find.byWidgetPredicate((w) => w is IconBtn && w.label == 'Remove Alpha Movie'));
+    expect(store.lists.firstWhere((l) => l.id == 'mine1').items, isEmpty);
+    await tapSeen(tester, find.text('Delete list'));
+    await tapSeen(tester, find.text('Delete'));
+    expect(store.lists.where((l) => l.id == 'mine1'), isEmpty);
   });
 
   testWidgets('like, dislike and reply on a ShowShelf review', (tester) async {

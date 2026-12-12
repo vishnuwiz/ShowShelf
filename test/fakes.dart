@@ -8,6 +8,7 @@ import 'package:showshelf/auth_service.dart';
 import 'package:showshelf/cloud_store.dart';
 import 'package:showshelf/data.dart';
 import 'package:showshelf/profile.dart';
+import 'package:showshelf/list_store.dart';
 import 'package:showshelf/region.dart';
 import 'package:showshelf/review_store.dart';
 import 'package:showshelf/tmdb.dart';
@@ -628,4 +629,39 @@ class FakeGeocoder implements ReverseGeocoder {
   RegionLocator.instance = RegionLocator(position: p, geocoder: g);
   addTearDown(() => RegionLocator.instance = before);
   return (p, g);
+}
+
+/// Lists held in memory, so tests need no Firestore.
+class FakeListStore implements ListStore {
+  FakeListStore([List<ShowList> initial = const []]) : lists = [...initial];
+  final List<ShowList> lists;
+  int _next = 1;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<List<ShowList>> mine(String uid) async => [for (final l in lists.reversed) if (l.owner == uid) l];
+
+  @override
+  Future<ShowList?> byId(String id) async {
+    for (final l in lists) {
+      if (l.id == id && l.isPublic) return l;
+    }
+    return null;
+  }
+
+  @override
+  Future<ShowList> save(ShowList list) async {
+    final saved = list.id.isEmpty ? list.copyWith(id: 'list${_next++}') : list;
+    lists.removeWhere((x) => x.id == saved.id);
+    lists.add(saved);
+    return saved;
+  }
+
+  @override
+  Future<void> delete(String id) async => lists.removeWhere((x) => x.id == id);
+
+  @override
+  Future<void> deleteAllBy(String uid) async => lists.removeWhere((x) => x.owner == uid);
 }

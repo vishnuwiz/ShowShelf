@@ -11,6 +11,7 @@ import 'firebase_auth_service.dart';
 import 'firebase_options.dart';
 import 'firestore_profile_store.dart';
 import 'firestore_store.dart';
+import 'list_store.dart';
 import 'profile.dart';
 import 'review_store.dart';
 import 'screens/login.dart';
@@ -28,6 +29,7 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   ReviewStore.instance = FirestoreReviewStore();
+  ListStore.instance = FirestoreListStore();
   runApp(ShowShelfRoot(auth: FirebaseAuthService(), storeFor: FirestoreStore.new, profileFor: FirestoreProfileStore.new, splash: true));
 }
 
@@ -125,6 +127,7 @@ class _ShowShelfRootState extends State<ShowShelfRoot> {
     app.pauseSaving();
     try {
       await ReviewStore.instance.deleteAllBy(user.uid);
+      await ListStore.instance.deleteAllBy(user.uid);
       await _profiles?.delete();
       await app.cloud?.delete();
       await widget.auth.deleteAccount();

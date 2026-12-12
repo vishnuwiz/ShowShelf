@@ -131,6 +131,25 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow delete: if request.auth != null && resource.data.follower == request.auth.uid;
     }
+    // Lists, at lists/{autoId}. Only the owner can change or delete one. A private list can only be read by its owner;
+    // a public one by anyone signed in who has its code (there is no way to list other people's lists).
+    match /lists/{id} {
+      function valid(d) {
+        return d.keys().hasOnly(['owner', 'ownerName', 'name', 'description', 'items', 'public', 'createdAt', 'updatedAt'])
+          && d.owner == request.auth.uid
+          && d.ownerName is string && d.ownerName.size() <= 30
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && d.description is string && d.description.size() <= 200
+          && d.items is list && d.items.size() <= 100
+          && d.public is bool;
+      }
+      allow get: if request.auth != null && (resource.data.public == true || resource.data.owner == request.auth.uid);
+      allow list: if request.auth != null && resource.data.owner == request.auth.uid;
+      allow create: if request.auth != null && valid(request.resource.data) && request.resource.data.createdAt == request.time;
+      allow update: if request.auth != null && resource.data.owner == request.auth.uid && valid(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
+    }
     match /{document=**} {
       allow read, write: if false;
     }

@@ -20,4 +20,24 @@ void main() {
     expect(ReviewStore.instance.available, isFalse);
     expect(await ReviewStore.instance.list('m1'), isEmpty);
   });
+
+  test('spoiler flag and title name survive a round trip; old reviews default to none', () {
+    const r = UserReview(titleId: 'm100', uid: 'u1', username: 'tess', displayName: 'Tess', avatar: 3, text: 'Twist', spoiler: true, titleName: 'Alpha');
+    final back = UserReview.fromJson(r.toJson());
+    expect(back.spoiler, isTrue);
+    expect(back.titleName, 'Alpha');
+    final old = UserReview.fromJson({'titleId': 'm1', 'uid': 'u', 'text': 'x'});
+    expect(old.spoiler, isFalse);
+    expect(old.titleName, '');
+    expect(r.withVotes({'a': 1}).spoiler, isTrue);
+  });
+
+  test('a follow round trips and has a stable id', () {
+    const f = Follow(follower: 'a', followee: 'b', username: 'bob', displayName: 'Bob', avatar: 2);
+    expect(f.id, 'a_b');
+    final back = Follow.fromJson(f.toJson());
+    expect(back.followee, 'b');
+    expect(back.username, 'bob');
+    expect(back.avatar, 2);
+  });
 }

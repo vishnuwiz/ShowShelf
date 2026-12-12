@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data.dart';
 import 'haptics.dart';
+import 'list_store.dart';
 import 'review_store.dart';
 import 'screens/activity.dart';
 import 'screens/calendar.dart';
@@ -12,6 +13,7 @@ import 'screens/details.dart';
 import 'screens/discover.dart';
 import 'screens/home.dart';
 import 'screens/library.dart';
+import 'screens/lists.dart';
 import 'screens/people.dart';
 import 'screens/person.dart';
 import 'screens/profile.dart';
@@ -89,6 +91,10 @@ void openSearch(BuildContext context, [String query = '']) => Navigator.of(conte
 /// Settings and its two sub-screens, pushed on the current tab so the nav bar stays.
 void openSettings(BuildContext context) => Navigator.of(context).push(_route(const SettingsScreen()));
 void openAppearance(BuildContext context) => Navigator.of(context).push(_route(const AppearanceScreen()));
+/// Your lists and a way to open a shared one by code.
+Future<void> openLists(BuildContext context) => Navigator.of(context).push(_route(const ListsScreen()));
+Future<void> openListScreen(BuildContext context, ShowList list) => Navigator.of(context).push(_route(ListScreen(list: list)));
+Future<void> openAddToList(BuildContext context, Show show) => Navigator.of(context).push(_route(AddToListScreen(show: show)));
 void openYearReview(BuildContext context) => Navigator.of(context).push(_route(const YearReviewScreen()));
 void openStats(BuildContext context) => Navigator.of(context).push(_route(const StatsScreen()));
 void openRegion(BuildContext context) => Navigator.of(context).push(_route(const RegionScreen()));
