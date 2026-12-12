@@ -6,6 +6,7 @@ import '../account.dart';
 import '../data.dart';
 import '../review_store.dart';
 import '../shell.dart';
+import '../state.dart';
 import '../theme.dart';
 import '../ui/avatars.dart';
 import '../ui/kit.dart';
@@ -53,9 +54,8 @@ class FriendsButton extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header(this.title, {this.trailing});
+  const _Header(this.title);
   final String title;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => px(
@@ -64,7 +64,6 @@ class _Header extends StatelessWidget {
         IconBtn(I.back, label: 'Back', onTap: () => Navigator.of(context).maybePop()),
         const SizedBox(width: 12),
         Expanded(child: H1(title, size: 24)),
-        ?trailing,
       ],
     ),
   );

@@ -366,7 +366,7 @@ class _ErrorCard extends StatelessWidget {
 Widget _tapIf(VoidCallback? onTap, String label, Widget child) => onTap == null ? child : Tap(label: label, onTap: onTap, child: child);
 
 class ReviewCard extends StatefulWidget {
-  const ReviewCard(this.r, {this.actions});
+  const ReviewCard(this.r, {super.key, this.actions});
   final ReviewItem r;
 
   /// Buttons under the text, such as Edit and Delete on your own review.
