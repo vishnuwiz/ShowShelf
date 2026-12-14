@@ -575,8 +575,8 @@ void main() {
       if (nav is NavigatorState) nav.popUntil((r) => r.isFirst);
     }
     await tester.pumpAndSettle();
-    await tapTab(tester, 'Home');
-    await tapSeen(tester, find.byWidgetPredicate((w) => w is IconBtn && w.label == 'Friends'));
+    await tapTab(tester, 'Profile');
+    await tapSeen(tester, find.text('People you follow and their reviews'));
     expect(find.text('Following 1'), findsOneWidget);
     expect(find.text('Otto loved it'), findsOneWidget);
     expect(find.text('on Alpha Movie'), findsOneWidget);

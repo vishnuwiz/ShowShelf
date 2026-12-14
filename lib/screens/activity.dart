@@ -47,7 +47,7 @@ class _ActivityButtonState extends State<ActivityButton> {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: IconBtn(
-        I.chat,
+        I.bell,
         label: _unread ? 'Activity, new replies and likes' : 'Activity',
         badge: _unread,
         onTap: () async {

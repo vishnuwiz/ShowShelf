@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../account.dart';
 import '../data.dart';
 import '../list_store.dart';
 import '../profile.dart';
+import '../review_store.dart';
 import '../shell.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -126,7 +129,7 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
               ],
             ],
             const SizedBox(height: 24),
-            px(const _ListsLink()),
+            px(const _SocialLinks()),
             const SizedBox(height: 12),
             px(
               Tap(
@@ -274,18 +277,16 @@ class _NumbersCard extends StatelessWidget {
   }
 }
 
-/// The way into Lists. Hidden when signed out or when lists are unavailable.
-class _ListsLink extends StatelessWidget {
-  const _ListsLink();
+/// Friends and Lists, side by side as two rows. Each is hidden when signed out or when its store is unavailable.
+class _SocialLinks extends StatelessWidget {
+  const _SocialLinks();
 
-  @override
-  Widget build(BuildContext context) {
-    if (!ListStore.instance.available || AccountScope.maybeOf(context)?.user == null) return const SizedBox.shrink();
+  Widget _row(BuildContext context, {required String label, required String icon, required String title, required String subtitle, required VoidCallback onTap}) {
     final c = Ss.of(context);
     return Tap(
-      label: 'Lists. Make lists of titles and share them',
+      label: label,
       press: false,
-      onTap: () => openLists(context),
+      onTap: onTap,
       child: Container(
         constraints: const BoxConstraints(minHeight: 64),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -297,15 +298,15 @@ class _ListsLink extends StatelessWidget {
               height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: c.isDark ? c.bg2 : c.bg, borderRadius: BorderRadius.circular(12)),
-              child: Ic(I.list, size: 20, color: c.text),
+              child: Ic(icon, size: 20, color: c.text),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Lists', style: ts(16, w: FontWeight.w600)),
-                  Text('Make lists and share them', style: ts(13, color: c.sub)),
+                  Text(title, style: ts(16, w: FontWeight.w600)),
+                  Text(subtitle, style: ts(13, color: c.sub)),
                 ],
               ),
             ),
@@ -313,6 +314,20 @@ class _ListsLink extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final signedIn = AccountScope.maybeOf(context)?.user != null;
+    final friends = signedIn && ReviewStore.instance.available;
+    final lists = signedIn && ListStore.instance.available;
+    return Column(
+      children: [
+        if (friends) _row(context, label: 'Friends. People you follow and what they review', icon: I.users, title: 'Friends', subtitle: 'People you follow and their reviews', onTap: () => unawaited(openFriends(context))),
+        if (friends && lists) const SizedBox(height: 12),
+        if (lists) _row(context, label: 'Lists. Make lists of titles and share them', icon: I.list, title: 'Lists', subtitle: 'Make lists and share them', onTap: () => unawaited(openLists(context))),
+      ],
     );
   }
 }
