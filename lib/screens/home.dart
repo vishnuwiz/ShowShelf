@@ -16,7 +16,6 @@ import '../ui/kit.dart';
 import '../ui/reel.dart';
 import '../ui/web_frame.dart';
 import 'activity.dart';
-import 'people.dart';
 import 'suggestions.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -42,7 +41,6 @@ class HomeScreen extends StatelessWidget {
     final fresh = [for (final t in tmdb.picks) if (!s.status.containsKey(t.id) && !s.ratings.containsKey(t.id)) t];
 
     final upNext = tmdb.upcoming.where((r) => r.type != RelType.movie && remoteShows.containsKey(r.id)).take(3).toList();
-    final airingToday = tmdb.upcoming.where((r) => DateUtils.isSameDay(r.d, today)).length;
     final current = s.current;
     final recent = [for (final t in s.library) if (s.status[t.id] == 'completed' || s.status[t.id] == 'watching') t].take(8).toList();
 
@@ -61,6 +59,9 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text.rich(
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
                   TextSpan(
                     children: [
                       TextSpan(text: 'Show', style: TextStyle(color: c.text)),
@@ -72,15 +73,7 @@ class HomeScreen extends StatelessWidget {
               ),
               IconBtn(I.search, label: 'Search', onTap: () => openSearch(context)),
               const SizedBox(width: 8),
-              const FriendsButton(),
               const ActivityButton(),
-              IconBtn(
-                I.bell,
-                label: airingToday == 0 ? 'Releases calendar' : 'Releases calendar, $airingToday today',
-                badge: airingToday > 0,
-                onTap: () => s.setTab(3),
-              ),
-              const SizedBox(width: 8),
               Tap(
                 label: 'Open profile',
                 onTap: () => s.setTab(4),
@@ -289,7 +282,7 @@ class HomeScreen extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: ListView(padding: const EdgeInsets.only(top: 28, bottom: 32), children: [Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(mainAxisAlignment: MainAxisAlignment.end, children: const [FriendsButton(), ActivityButton()])), ...greet, ...cont, ...picks, ...recentW])),
+        Expanded(child: ListView(padding: const EdgeInsets.only(top: 28, bottom: 32), children: [Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(mainAxisAlignment: MainAxisAlignment.end, children: const [ActivityButton()])), ...greet, ...cont, ...picks, ...recentW])),
         SizedBox(width: 380, child: ListView(padding: const EdgeInsets.only(top: 28, bottom: 32), children: [...upn, ...lib])),
       ],
     );

@@ -575,8 +575,8 @@ void main() {
       if (nav is NavigatorState) nav.popUntil((r) => r.isFirst);
     }
     await tester.pumpAndSettle();
-    await tapTab(tester, 'Home');
-    await tapSeen(tester, find.byWidgetPredicate((w) => w is IconBtn && w.label == 'Friends'));
+    await tapTab(tester, 'Profile');
+    await tapSeen(tester, find.text('Friends'));
     expect(find.text('Following 1'), findsOneWidget);
     expect(find.text('Otto loved it'), findsOneWidget);
     expect(find.text('on Alpha Movie'), findsOneWidget);
@@ -839,5 +839,34 @@ void main() {
     await tapSeen(tester, find.text('ShowShelf').last);
     expect(find.textContaining('not switched on yet'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
+  });
+
+  testWidgets('the header has one bell, and it opens Activity (not the calendar or Friends)', (tester) async {
+    final before = ReviewStore.instance;
+    ReviewStore.instance = FakeReviewStore();
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    expect(find.byWidgetPredicate((w) => w is IconBtn && w.label == 'Friends'), findsNothing);
+    expect(find.byWidgetPredicate((w) => w is IconBtn && w.label.startsWith('Releases calendar')), findsNothing);
+    expect(find.byWidgetPredicate((w) => w is IconBtn && w.icon == I.chat), findsNothing);
+    final bell = find.byWidgetPredicate((w) => w is IconBtn && w.label == 'Activity');
+    expect(bell, findsOneWidget);
+    expect((tester.widget(bell) as IconBtn).icon, I.bell);
+    await tapSeen(tester, bell);
+    expect(find.byType(ActivityScreen), findsOneWidget);
+  });
+
+  testWidgets('Friends is a row on Profile, and the brand name stays on one line', (tester) async {
+    final before = ReviewStore.instance;
+    ReviewStore.instance = FakeReviewStore();
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    final brand = find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == 'ShowShelf');
+    expect(brand, findsOneWidget);
+    expect(tester.getSize(brand).height, lessThan(40)); // one line, not wrapped
+    await tapTab(tester, 'Profile');
+    await tester.scrollUntilVisible(find.text('Friends'), 200, scrollable: mainScroll());
+    expect(find.text('Friends'), findsOneWidget);
+    expect(find.text('People you follow and what they review'), findsOneWidget);
   });
 }
