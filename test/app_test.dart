@@ -670,10 +670,10 @@ void main() {
 
     // Reply, see it, like it, delete it.
     await tapSeen(tester, find.text('Reply').first);
-    await tapSeen(tester, find.text('Post reply'));
+    await tapSeen(tester, find.byWidgetPredicate((w) => w is Tap && w.label == 'Post reply'));
     expect(find.text('Write something first.'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Agreed, great film');
-    await tapSeen(tester, find.text('Post reply'));
+    await tapSeen(tester, find.byWidgetPredicate((w) => w is Tap && w.label == 'Post reply'));
     expect(store.replies.single.text, 'Agreed, great film');
     expect(store.replies.single.reviewId, 'm100_other');
     expect(store.replies.single.username, 'tester');
@@ -712,7 +712,7 @@ void main() {
 
     await tapSeen(tester, find.text('Reply').first);
     await tester.enterText(find.byType(TextField), 'Agreed, great film');
-    await tapSeen(tester, find.text('Post reply'));
+    await tapSeen(tester, find.byWidgetPredicate((w) => w is Tap && w.label == 'Post reply'));
     expect(store.activity.map((a) => a.kind), ['like', 'reply']);
     expect(store.activity.last.snippet, 'Agreed, great film');
   });
