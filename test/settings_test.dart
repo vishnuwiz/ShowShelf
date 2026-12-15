@@ -99,4 +99,36 @@ void main() {
     expect(find.text('Synced just now'), findsOneWidget);
     Haptics.on = true;
   });
+
+  testWidgets('titles stay on one line and the region value is its own pill at phone width', (tester) async {
+    await openSettings(tester);
+    // One line of 16px text is about 20px tall; a wrapped title would be twice that.
+    expect(tester.getSize(find.text('Appearance & motion')).height, lessThan(28));
+    expect(tester.getSize(find.text('Region')).height, lessThan(28));
+    await tester.scrollUntilVisible(find.text('Region'), 200, scrollable: scroller());
+    final value = find.textContaining('from your device');
+    expect(value, findsOneWidget);
+    expect(tester.getSize(value).height, lessThan(24)); // the whole value on one line
+    // The value sits below the title, not beside it.
+    expect(tester.getTopLeft(value).dy, greaterThan(tester.getTopLeft(find.text('Region')).dy));
+  });
+
+  testWidgets('the profile card shows the name and handle with Edit profile under it', (tester) async {
+    await openSettings(tester, profiles: FakeProfiles.ready());
+    final name = find.text('Tess · @tester');
+    final edit = find.text('Edit profile');
+    expect(name, findsOneWidget);
+    expect(edit, findsOneWidget);
+    expect(tester.getTopLeft(edit).dy, greaterThan(tester.getTopLeft(name).dy));
+    expect(tester.getSize(find.bySemanticsLabel('Your avatar')).width, 64);
+  });
+
+  testWidgets('section labels are plain text headings, and every section is still there', (tester) async {
+    await openSettings(tester);
+    for (final label in ['Look and feel', 'Data']) {
+      await tester.scrollUntilVisible(find.text(label), 200, scrollable: scroller());
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.byType(SectionLabel), findsWidgets);
+  });
 }

@@ -50,18 +50,24 @@ class AccountSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const H2('Account'),
+        const SectionLabel('Account'),
         px(
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: cardDeco(c, 18),
+            decoration: cardDeco(c, kRCard),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
-                    Ic(user.isGuest ? I.user : I.mail, size: 22, color: c.sub),
-                    const SizedBox(width: 12),
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: c.isDark ? c.bg2 : c.bg, borderRadius: BorderRadius.circular(12)),
+                      child: Ic(user.isGuest ? I.user : I.mail, size: 20, color: c.text),
+                    ),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

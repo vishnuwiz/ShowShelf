@@ -525,6 +525,25 @@ class H1 extends StatelessWidget {
   );
 }
 
+/// A small label above a group of rows, such as on Settings. Quieter than [H2], so the rows lead.
+class SectionLabel extends StatelessWidget {
+  const SectionLabel(this.text, {super.key, this.top = 28});
+  final String text;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(24, top, 24, 10),
+      child: Semantics(
+        header: true,
+        child: Text(text, style: ts(13, w: FontWeight.w600, ls: .3, color: c.sub)),
+      ),
+    );
+  }
+}
+
 class H2 extends StatelessWidget {
   const H2(this.text, {super.key, this.top = 26, this.bottom = 12, this.action, this.onAction});
   final String text;
