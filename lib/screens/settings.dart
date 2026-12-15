@@ -141,7 +141,7 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// Who is signed in, big: the avatar, "Name · @handle" and a plain "Edit profile" under it.
+/// Who is signed in: the avatar, the name with the handle under it, and an "Edit profile" pill.
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({required this.profile, required this.onTap});
   final Profile profile;
@@ -152,7 +152,7 @@ class _ProfileCard extends StatelessWidget {
     final c = Ss.of(context);
     return px(
       Tap(
-        label: 'Edit profile. ${profile.displayName} · @${profile.username}',
+        label: 'Edit profile. ${profile.displayName}, @${profile.username}',
         press: false,
         onTap: onTap,
         child: Container(
@@ -160,21 +160,79 @@ class _ProfileCard extends StatelessWidget {
           decoration: cardDeco(c, kRCard),
           child: Row(
             children: [
-              ProfileAvatar(profile.avatar, size: 64, label: 'Your avatar'),
-              const SizedBox(width: 16),
+              ProfileAvatar(profile.avatar, size: 56, label: 'Your avatar'),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${profile.displayName} · @${profile.username}', maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(17, w: FontWeight.w700, ls: -.01)),
-                    const SizedBox(height: 4),
-                    Text('Edit profile', style: ts(14, w: FontWeight.w600, color: c.accentInk)),
+                    Text(profile.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(17, w: FontWeight.w700, ls: -.01)),
+                    const SizedBox(height: 2),
+                    Text('@${profile.username}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, color: c.sub)),
                   ],
                 ),
               ),
-              Ic(I.chevR, size: 20, color: c.sub),
+              const SizedBox(width: 10),
+              Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: c.accentInk.withValues(alpha: .12), borderRadius: BorderRadius.circular(18)),
+                child: Text('Edit profile', style: ts(13, w: FontWeight.w700, color: c.accentInk)),
+              ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A half-width card for a setting you glance at: the icon and the current value on top, the title and a
+/// line of help below. Two sit side by side and stretch to the same height.
+class _Tile extends StatelessWidget {
+  const _Tile({required this.icon, required this.title, required this.value, required this.lines, required this.onTap});
+  final String icon, title, value;
+  final List<String> lines;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    return Tap(
+      label: '$title. $value. ${lines.join('. ')}',
+      press: false,
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 132),
+        padding: const EdgeInsets.all(14),
+        decoration: cardDeco(c, kRCard),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: c.isDark ? c.bg2 : c.bg, borderRadius: BorderRadius.circular(10)),
+                  child: Ic(icon, size: 20, color: c.accentInk),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(value, textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: FontWeight.w700, color: c.accentInk)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(15, w: FontWeight.w600, height: 1.25)),
+            for (final line in lines) ...[
+              const SizedBox(height: 4),
+              Text(line, style: ts(12, color: c.sub, height: 1.35)),
+            ],
+          ],
         ),
       ),
     );
@@ -215,23 +273,33 @@ class SettingsScreen extends StatelessWidget {
         ],
         const AccountSection(),
         const SectionLabel('Look and feel'),
-        _Group(
-          children: [
-            _Row(
-              icon: s.dark ? I.moon : I.sun,
-              title: 'Appearance & motion',
-              subtitle: 'Theme, haptics, reduced motion',
-              value: s.dark ? 'Dark' : 'Light',
-              onTap: () => openAppearance(context),
+        px(
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _Tile(
+                    icon: s.dark ? I.moon : I.sun,
+                    title: 'Appearance & motion',
+                    value: s.dark ? 'Dark' : 'Light',
+                    lines: const ['Theme, haptics, reduced motion'],
+                    onTap: () => openAppearance(context),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _Tile(
+                    icon: I.globe,
+                    title: 'Region',
+                    value: s.region.country,
+                    lines: ['${s.region.name}, ${s.region.sourceLabel}', 'Where your suggestions come from'],
+                    onTap: () => openRegion(context),
+                  ),
+                ),
+              ],
             ),
-            _Row(
-              icon: I.globe,
-              title: 'Region',
-              subtitle: 'Where your suggestions come from',
-              value: '${s.region.name}, ${s.region.sourceLabel}',
-              onTap: () => openRegion(context),
-            ),
-          ],
+          ),
         ),
         const SectionLabel('Data'),
         _Group(

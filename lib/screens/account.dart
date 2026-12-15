@@ -47,6 +47,57 @@ class AccountSection extends StatelessWidget {
     if (scope == null || user == null || auth == null || scope.signOut == null) return const SizedBox.shrink();
     final c = Ss.of(context);
 
+    final who = Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: c.isDark ? c.bg2 : c.bg, borderRadius: BorderRadius.circular(12)),
+          child: Ic(user.isGuest ? I.user : I.mail, size: 20, color: c.accentInk),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(user.isGuest ? 'Guest' : 'Signed in as', style: ts(13, color: c.sub)),
+              const SizedBox(height: 2),
+              Text(
+                user.isGuest ? 'Not backed up to an account' : (user.email ?? 'Your account'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ts(15, w: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    if (!user.isGuest) {
+      // An account is one flat strip on a hairline: who, and a small Sign out pill.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 16),
+          px(
+            Container(
+              padding: const EdgeInsets.only(top: 4, bottom: 14),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
+              child: Row(
+                children: [
+                  Expanded(child: who),
+                  const SizedBox(width: 12),
+                  SsButton(label: 'Sign out', secondary: true, compact: true, onTap: () => _signOut(context, scope)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -58,50 +109,22 @@ class AccountSection extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: c.isDark ? c.bg2 : c.bg, borderRadius: BorderRadius.circular(12)),
-                      child: Ic(user.isGuest ? I.user : I.mail, size: 20, color: c.text),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(user.isGuest ? 'Guest' : 'Signed in as', style: ts(13, color: c.sub)),
-                          const SizedBox(height: 2),
-                          Text(
-                            user.isGuest ? 'Not backed up to an account' : (user.email ?? 'Your account'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: ts(15, w: FontWeight.w600),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                who,
+                const SizedBox(height: 12),
+                Text(
+                  'Your shelf is saved to this guest sign-in only. Create an account to keep it and open it on other devices.',
+                  style: ts(13, color: c.sub, height: 1.4),
                 ),
-                if (user.isGuest) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'Your shelf is saved to this guest sign-in only. Create an account to keep it and open it on other devices.',
-                    style: ts(13, color: c.sub, height: 1.4),
-                  ),
-                  const SizedBox(height: 14),
-                  SsButton(
-                    label: 'Create account',
-                    onTap: () => Navigator.of(context, rootNavigator: true).push(
-                      MaterialPageRoute<void>(
-                        fullscreenDialog: true,
-                        builder: (_) => LoginScreen(auth: auth, upgrade: true),
-                      ),
+                const SizedBox(height: 14),
+                SsButton(
+                  label: 'Create account',
+                  onTap: () => Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute<void>(
+                      fullscreenDialog: true,
+                      builder: (_) => LoginScreen(auth: auth, upgrade: true),
                     ),
                   ),
-                ],
+                ),
                 const SizedBox(height: 12),
                 SsButton(label: 'Sign out', secondary: true, onTap: () => _signOut(context, scope)),
               ],

@@ -935,10 +935,12 @@ class _SearchFieldState extends State<SearchField> {
 
 /// Full-width 52px button: lime when primary, outlined when secondary.
 class SsButton extends StatelessWidget {
-  const SsButton({super.key, required this.label, required this.onTap, this.busy = false, this.secondary = false, this.leading});
+  const SsButton({super.key, required this.label, required this.onTap, this.busy = false, this.secondary = false, this.compact = false, this.leading});
   final String label;
   final VoidCallback onTap;
-  final bool busy, secondary;
+
+  /// [compact] makes a 44px pill that is only as wide as its label, for use inside a row.
+  final bool busy, secondary, compact;
   final Widget? leading;
 
   @override
@@ -949,11 +951,12 @@ class SsButton extends StatelessWidget {
       label: label,
       onTap: busy ? null : onTap,
       child: Container(
-        height: 52,
+        height: compact ? 44 : 52,
+        padding: compact ? const EdgeInsets.symmetric(horizontal: 18) : null,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: secondary ? Colors.transparent : c.accent,
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(compact ? 22 : 26),
           border: secondary ? Border.all(color: c.isDark ? c.line : c.edge) : null,
         ),
         child: busy
@@ -963,11 +966,12 @@ class SsButton extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2.4, color: fg),
               )
             : Row(
+                mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (leading != null) ...[leading!, const SizedBox(width: 10)],
                   Flexible(
-                    child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(16, w: FontWeight.w700, color: fg)),
+                    child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(compact ? 14 : 16, w: FontWeight.w700, color: fg)),
                   ),
                 ],
               ),
