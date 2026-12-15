@@ -77,12 +77,12 @@ Color _danger(Ss c) => c.isDark ? const Color(0xFFFF7B7B) : const Color(0xFFC628
 /// "United States, from your device" never squeezes the title.
 /// With [onTap] the whole row is the 44px+ target and shows a chevron; without it the row is plain.
 class _Row extends StatelessWidget {
-  const _Row({required this.title, required this.subtitle, this.icon, this.leading, this.value, this.trailing, this.onTap, this.destructive = false});
+  const _Row({required this.title, required this.subtitle, this.icon, this.value, this.trailing, this.onTap, this.destructive = false});
   final String title, subtitle;
 
-  /// Icon body from [I], drawn on a small tile. [leading] replaces the tile.
+  /// Icon body from [I], drawn on a small tile.
   final String? icon, value;
-  final Widget? leading, trailing;
+  final Widget? trailing;
   final VoidCallback? onTap;
 
   /// Draws the row in red, for deleting things.
@@ -92,20 +92,18 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Ss.of(context);
     final tint = destructive ? _danger(c) : null;
-    final lead =
-        leading ??
-        (icon == null
-            ? null
-            : Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: tint?.withValues(alpha: .14) ?? (c.isDark ? c.bg2 : c.bg),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Ic(icon!, size: 20, color: tint ?? c.text),
-              ));
+    final lead = icon == null
+        ? null
+        : Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: tint?.withValues(alpha: .14) ?? (c.isDark ? c.bg2 : c.bg),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Ic(icon!, size: 20, color: tint ?? c.text),
+          );
     final row = Container(
       constraints: const BoxConstraints(minHeight: 68),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

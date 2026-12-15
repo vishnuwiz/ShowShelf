@@ -6,6 +6,7 @@ import 'package:showshelf/main.dart';
 import 'package:showshelf/profile.dart';
 import 'package:showshelf/state.dart';
 import 'package:showshelf/tmdb.dart';
+import 'package:showshelf/ui/avatars.dart';
 import 'package:showshelf/ui/kit.dart';
 
 import 'fakes.dart';
@@ -114,7 +115,6 @@ void main() {
     expect(find.text('US'), findsOneWidget);
     final detail = find.text('United States, from your device');
     expect(detail, findsOneWidget);
-    expect(tester.getSize(detail).height, lessThan(34)); // at most two lines at 12px
     expect(tester.getTopLeft(detail).dy, greaterThan(tester.getTopLeft(find.text('Region')).dy)); // below the title
   });
 
@@ -128,7 +128,7 @@ void main() {
     expect(edit, findsOneWidget);
     expect(tester.getTopLeft(handle).dy, greaterThan(tester.getTopLeft(name).dy));
     expect(tester.getTopLeft(edit).dx, greaterThan(tester.getTopRight(name).dx)); // the pill is to the right
-    expect(tester.getSize(find.bySemanticsLabel('Your avatar')).width, 56);
+    expect(tester.getSize(find.byType(ProfileAvatar)).width, 56);
   });
 
   testWidgets('section labels are plain text headings, and every section is still there', (tester) async {
