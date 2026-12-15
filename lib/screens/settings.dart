@@ -69,10 +69,15 @@ class _Group extends StatelessWidget {
   }
 }
 
-/// One settings row: optional icon tile, title, a line of help, then a value, a control or a chevron.
+/// The red used for things that cannot be undone. Dark and light versions both clear 4.5:1 on their cards.
+Color _danger(Ss c) => c.isDark ? const Color(0xFFFF7B7B) : const Color(0xFFC62828);
+
+/// One settings row: an icon tile, the title, the current value as a small pill, a line of help, then a
+/// control or a chevron. The value sits under the title instead of beside it, so a long value such as
+/// "United States, from your device" never squeezes the title.
 /// With [onTap] the whole row is the 44px+ target and shows a chevron; without it the row is plain.
 class _Row extends StatelessWidget {
-  const _Row({required this.title, required this.subtitle, this.icon, this.leading, this.value, this.trailing, this.onTap});
+  const _Row({required this.title, required this.subtitle, this.icon, this.leading, this.value, this.trailing, this.onTap, this.destructive = false});
   final String title, subtitle;
 
   /// Icon body from [I], drawn on a small tile. [leading] replaces the tile.
@@ -80,9 +85,13 @@ class _Row extends StatelessWidget {
   final Widget? leading, trailing;
   final VoidCallback? onTap;
 
+  /// Draws the row in red, for deleting things.
+  final bool destructive;
+
   @override
   Widget build(BuildContext context) {
     final c = Ss.of(context);
+    final tint = destructive ? _danger(c) : null;
     final lead =
         leading ??
         (icon == null
@@ -91,12 +100,15 @@ class _Row extends StatelessWidget {
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: c.isDark ? c.bg2 : c.bg, borderRadius: BorderRadius.circular(12)),
-                child: Ic(icon!, size: 20, color: c.text),
+                decoration: BoxDecoration(
+                  color: tint?.withValues(alpha: .14) ?? (c.isDark ? c.bg2 : c.bg),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Ic(icon!, size: 20, color: tint ?? c.text),
               ));
     final row = Container(
       constraints: const BoxConstraints(minHeight: 68),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
           if (lead != null) ...[lead, const SizedBox(width: 14)],
@@ -105,23 +117,125 @@ class _Row extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: ts(16, w: FontWeight.w600)),
-                const SizedBox(height: 2),
+                Text(title, style: ts(16, w: FontWeight.w600, color: tint)),
+                if (value != null) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: c.accentInk.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
+                    child: Text(value!, style: ts(13, w: FontWeight.w600, color: c.accentInk)),
+                  ),
+                ],
+                const SizedBox(height: 4),
                 Text(subtitle, style: ts(13, color: c.sub, height: 1.35)),
               ],
             ),
           ),
-          if (value != null) ...[
-            const SizedBox(width: 8),
-            Flexible(child: Text(value!, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end, style: ts(14, w: FontWeight.w500, color: c.sub))),
-          ],
           if (trailing != null) ...[const SizedBox(width: 12), trailing!],
-          if (onTap != null && trailing == null) ...[const SizedBox(width: 6), Ic(I.chevR, size: 20, color: c.sub)],
+          if (onTap != null && trailing == null) ...[const SizedBox(width: 6), Ic(I.chevR, size: 20, color: tint ?? c.sub)],
         ],
       ),
     );
     if (onTap == null) return row;
-    return Tap(label: '$title. $subtitle', press: false, onTap: onTap, child: row);
+    return Tap(label: '$title. ${value == null ? '' : '$value. '}$subtitle', press: false, onTap: onTap, child: row);
+  }
+}
+
+/// Who is signed in: the avatar, the name with the handle under it, and an "Edit profile" pill.
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({required this.profile, required this.onTap});
+  final Profile profile;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    return px(
+      Tap(
+        label: 'Edit profile. ${profile.displayName}, @${profile.username}',
+        press: false,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: cardDeco(c, kRCard),
+          child: Row(
+            children: [
+              ProfileAvatar(profile.avatar, size: 56, label: 'Your avatar'),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(profile.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(17, w: FontWeight.w700, ls: -.01)),
+                    const SizedBox(height: 2),
+                    Text('@${profile.username}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, color: c.sub)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: c.accentInk.withValues(alpha: .12), borderRadius: BorderRadius.circular(18)),
+                child: Text('Edit profile', style: ts(13, w: FontWeight.w700, color: c.accentInk)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A half-width card for a setting you glance at: the icon and the current value on top, the title and a
+/// line of help below. Two sit side by side and stretch to the same height.
+class _Tile extends StatelessWidget {
+  const _Tile({required this.icon, required this.title, required this.value, required this.lines, required this.onTap});
+  final String icon, title, value;
+  final List<String> lines;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    return Tap(
+      label: '$title. $value. ${lines.join('. ')}',
+      press: false,
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 132),
+        padding: const EdgeInsets.all(14),
+        decoration: cardDeco(c, kRCard),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: c.isDark ? c.bg2 : c.bg, borderRadius: BorderRadius.circular(10)),
+                  child: Ic(icon, size: 20, color: c.accentInk),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(value, textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: FontWeight.w700, color: c.accentInk)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(15, w: FontWeight.w600, height: 1.25)),
+            for (final line in lines) ...[
+              const SizedBox(height: 4),
+              Text(line, style: ts(12, color: c.sub, height: 1.35)),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -154,49 +268,51 @@ class SettingsScreen extends StatelessWidget {
       title: 'Settings',
       children: [
         if (scope != null && profile != null && scope.profiles != null) ...[
-          const H2('Profile'),
-          _Group(
-            children: [
-              _Row(
-                leading: ProfileAvatar(profile.avatar, size: 40, label: 'Your avatar'),
-                title: 'Edit profile',
-                subtitle: '${profile.displayName} · @${profile.username}',
-                onTap: () => _editProfile(context, scope, profile),
-              ),
-            ],
-          ),
+          const SizedBox(height: 20),
+          _ProfileCard(profile: profile, onTap: () => _editProfile(context, scope, profile)),
         ],
         const AccountSection(),
-        const H2('Look and feel'),
-        _Group(
-          children: [
-            _Row(
-              icon: s.dark ? I.moon : I.sun,
-              title: 'Appearance & motion',
-              subtitle: 'Theme, haptics, reduced motion',
-              value: s.dark ? 'Dark' : 'Light',
-              onTap: () => openAppearance(context),
+        const SectionLabel('Look and feel'),
+        px(
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _Tile(
+                    icon: s.dark ? I.moon : I.sun,
+                    title: 'Appearance & motion',
+                    value: s.dark ? 'Dark' : 'Light',
+                    lines: const ['Theme, haptics, reduced motion'],
+                    onTap: () => openAppearance(context),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _Tile(
+                    icon: I.globe,
+                    title: 'Region',
+                    value: s.region.country,
+                    lines: ['${s.region.name}, ${s.region.sourceLabel}', 'Where your suggestions come from'],
+                    onTap: () => openRegion(context),
+                  ),
+                ),
+              ],
             ),
-            _Row(
-              icon: I.globe,
-              title: 'Region',
-              subtitle: 'Where your suggestions come from',
-              value: '${s.region.name}, ${s.region.sourceLabel}',
-              onTap: () => openRegion(context),
-            ),
-          ],
+          ),
         ),
-        const H2('Data'),
+        const SectionLabel('Data'),
         _Group(
           children: [
             _Row(icon: I.cloud, title: 'Data & sync', subtitle: _syncStatus(s), onTap: () => openDataSync(context)),
           ],
         ),
         if (scope?.user != null && scope?.deleteAccount != null) ...[
-          const H2('Danger zone'),
+          const SectionLabel('Danger zone'),
           _Group(
             children: [
               _Row(
+                destructive: true,
                 icon: I.trash,
                 title: 'Delete account',
                 subtitle: 'Removes your shelf, profile and reviews for good',
@@ -231,7 +347,7 @@ class AppearanceScreen extends StatelessWidget {
     return _Page(
       title: 'Appearance & motion',
       children: [
-        const H2('Theme'),
+        const SectionLabel('Theme'),
         px(
           Container(
             padding: const EdgeInsets.all(12),
@@ -245,7 +361,7 @@ class AppearanceScreen extends StatelessWidget {
             ),
           ),
         ),
-        const H2('Motion and feel'),
+        const SectionLabel('Motion and feel'),
         _Group(
           children: [
             _Row(
@@ -357,7 +473,7 @@ class _DataSyncScreenState extends State<DataSyncScreen> {
             ),
           ),
         ),
-        const H2('Where your data lives'),
+        const SectionLabel('Where your data lives'),
         _Group(
           children: [
             if (online)
@@ -436,7 +552,7 @@ class _RegionScreenState extends State<RegionScreen> {
       title: 'Region',
       children: [
         px(Text('${region.name}, ${region.sourceLabel}. Suggestions on Home and Discover, and where to watch, use this country.', style: ts(14, color: c.sub, height: 1.4))),
-        const H2('Location'),
+        const SectionLabel('Location'),
         _Group(
           children: [
             _Row(
@@ -474,7 +590,7 @@ class _RegionScreenState extends State<RegionScreen> {
               ),
             ),
           ),
-        const H2('Choose a country'),
+        const SectionLabel('Choose a country'),
         px(SearchField(controller: _search, hint: 'Search countries', height: 48, radius: 16, fontSize: 16)),
         const SizedBox(height: 12),
         if (matches.isEmpty)
@@ -493,7 +609,7 @@ class _RegionScreenState extends State<RegionScreen> {
           ),
         if (matches.length > _shown)
           Padding(padding: const EdgeInsets.fromLTRB(24, 8, 24, 0), child: Text('Type to narrow the list.', style: ts(12, color: c.sub))),
-        const H2('Privacy'),
+        const SectionLabel('Privacy'),
         px(
           Text(
             'With "Use my location", ShowShelf reads one approximate position, only when you turn it on. The coordinates go to BigDataCloud, a reverse-geocoding service, to find your country and state. Only that country and state are kept: the coordinates are not stored or synced. TMDB is only sent the country code. Nothing is tracked in the background. TMDB has no cinema data, so ShowShelf cannot tell you what is showing near you.',

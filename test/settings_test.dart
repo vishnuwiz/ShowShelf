@@ -55,7 +55,8 @@ void main() {
   testWidgets('Settings offers Edit profile when the profile can be saved', (tester) async {
     await openSettings(tester, profiles: FakeProfiles.ready());
     expect(find.text('Edit profile'), findsOneWidget);
-    expect(find.text('Tess · @tester'), findsOneWidget);
+    expect(find.text('Tess'), findsOneWidget);
+    expect(find.text('@tester'), findsOneWidget);
   });
 
   testWidgets('Appearance & motion changes the same theme and haptics values as Profile', (tester) async {
@@ -98,5 +99,44 @@ void main() {
     expect(find.text('All changes synced'), findsOneWidget);
     expect(find.text('Synced just now'), findsOneWidget);
     Haptics.on = true;
+  });
+
+  testWidgets('Appearance and Region are two tiles of the same size side by side', (tester) async {
+    await openSettings(tester);
+    await tester.scrollUntilVisible(find.text('Region'), 200, scrollable: scroller());
+    final appearance = find.ancestor(of: find.text('Appearance & motion'), matching: find.byType(Container)).first;
+    final region = find.ancestor(of: find.text('Region'), matching: find.byType(Container)).first;
+    final a = tester.getRect(appearance), r = tester.getRect(region);
+    expect(r.left, greaterThan(a.right)); // side by side, not stacked
+    expect(r.height, a.height); // the tiles stretch to one height
+    expect(a.width, closeTo(r.width, 1));
+    expect(find.text('Dark'), findsOneWidget); // the current value sits on the tile
+    expect(find.text('US'), findsOneWidget);
+    final detail = find.text('United States, from your device');
+    expect(detail, findsOneWidget);
+    expect(tester.getSize(detail).height, lessThan(34)); // at most two lines at 12px
+    expect(tester.getTopLeft(detail).dy, greaterThan(tester.getTopLeft(find.text('Region')).dy)); // below the title
+  });
+
+  testWidgets('the profile card shows the name, the handle under it, and an Edit profile pill', (tester) async {
+    await openSettings(tester, profiles: FakeProfiles.ready());
+    final name = find.text('Tess');
+    final handle = find.text('@tester');
+    final edit = find.text('Edit profile');
+    expect(name, findsOneWidget);
+    expect(handle, findsOneWidget);
+    expect(edit, findsOneWidget);
+    expect(tester.getTopLeft(handle).dy, greaterThan(tester.getTopLeft(name).dy));
+    expect(tester.getTopLeft(edit).dx, greaterThan(tester.getTopRight(name).dx)); // the pill is to the right
+    expect(tester.getSize(find.bySemanticsLabel('Your avatar')).width, 56);
+  });
+
+  testWidgets('section labels are plain text headings, and every section is still there', (tester) async {
+    await openSettings(tester);
+    for (final label in ['Look and feel', 'Data']) {
+      await tester.scrollUntilVisible(find.text(label), 200, scrollable: scroller());
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.byType(SectionLabel), findsWidgets);
   });
 }
