@@ -1,0 +1,65 @@
+name: Deploy web app to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Check the build settings
+        env:
+          FIREBASE_WEB_APP_ID: ${{ secrets.FIREBASE_WEB_APP_ID }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          if [ -z "$FIREBASE_WEB_APP_ID" ]; then
+            echo "::error::Add the repository secret FIREBASE_WEB_APP_ID (Settings, Secrets and variables, Actions). See the Web app section of the README."
+            exit 1
+          fi
+          if [ -z "$TMDB_API_KEY" ]; then
+            echo "::error::Add the repository secret TMDB_API_KEY, or the site cannot load any movies."
+            exit 1
+          fi
+      - run: flutter pub get
+      - name: Build
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
+          FIREBASE_WEB_APP_ID: ${{ secrets.FIREBASE_WEB_APP_ID }}
+        run: >
+          flutter build web --release
+          --base-href "/${{ github.event.repository.name }}/"
+          --dart-define=TMDB_API_KEY="$TMDB_API_KEY"
+          --dart-define=OMDB_API_KEY="$OMDB_API_KEY"
+          --dart-define=FIREBASE_WEB_APP_ID="$FIREBASE_WEB_APP_ID"
+      - name: Fallback page for links that are not the home page
+        run: cp build/web/index.html build/web/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
