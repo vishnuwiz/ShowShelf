@@ -12,8 +12,11 @@ import 'reviews.dart' show fmtDate;
 /// Like and dislike for a review or a reply. Shows both counts, highlights your own reaction and
 /// updates straight away, taking it back if the save fails. Without [uid] (not signed in) it only shows the counts.
 class ReactionBar extends StatefulWidget {
-  const ReactionBar({super.key, required this.votes, required this.uid, required this.onVote, this.label = 'review'});
+  const ReactionBar({super.key, required this.votes, required this.uid, required this.onVote, this.label = 'review', this.dense = false});
   final Map<String, int> votes;
+
+  /// Smaller icons and text, for replies. The tap targets stay 44px high.
+  final bool dense;
   final String? uid;
 
   /// Saves the reaction: 1 like, -1 dislike, 0 taken back.
@@ -76,13 +79,13 @@ class _ReactionBarState extends State<ReactionBar> {
         child: SizedBox(
           height: 44,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Ic(icon, size: 20, color: color, fill: on),
-                const SizedBox(width: 6),
-                Text('$count', style: ts(14, w: FontWeight.w600, color: color, tab: true)),
+                Ic(icon, size: widget.dense ? 16 : 18, color: color, fill: on),
+                const SizedBox(width: 4),
+                Text('$count', style: ts(widget.dense ? 12 : 13, w: FontWeight.w600, color: color, tab: true)),
               ],
             ),
           ),
@@ -244,7 +247,9 @@ class _ReviewSocialState extends State<ReviewSocial> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
+        Transform.translate(
+          offset: const Offset(-8, 0), // the buttons carry 8px of padding; line their icons up with the text above
+          child: Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             ReactionBar(
@@ -265,13 +270,13 @@ class _ReviewSocialState extends State<ReviewSocial> {
                 child: SizedBox(
                   height: 44,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Ic(I.reply, size: 20, color: c.sub),
-                        const SizedBox(width: 6),
-                        Text('Reply', style: ts(14, w: FontWeight.w600, color: c.sub)),
+                        Ic(I.reply, size: 18, color: c.sub),
+                        const SizedBox(width: 4),
+                        Text('Reply', style: ts(13, w: FontWeight.w600, color: c.sub)),
                       ],
                     ),
                   ),
@@ -284,18 +289,26 @@ class _ReviewSocialState extends State<ReviewSocial> {
                 child: SizedBox(
                   height: 44,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Center(child: Text(_open ? 'Hide replies' : '$n ${n == 1 ? 'reply' : 'replies'}', style: ts(14, w: FontWeight.w600, color: c.accentInk))),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_open ? 'Hide replies' : '$n ${n == 1 ? 'reply' : 'replies'}', style: ts(13, w: FontWeight.w600, color: c.accentInk)),
+                        const SizedBox(width: 2),
+                        RotatedBox(quarterTurns: _open ? 3 : 1, child: Ic(I.chevR, size: 16, color: c.accentInk)),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ...widget.extra,
           ],
         ),
+        ),
         if (_open && n > 0)
           Container(
-            margin: const EdgeInsets.only(top: 4, left: 4),
-            padding: const EdgeInsets.only(left: 12),
+            margin: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.only(left: 10),
             decoration: BoxDecoration(border: Border(left: BorderSide(color: c.line, width: 2))),
             child: Column(
               children: [
@@ -315,41 +328,74 @@ class _ReviewSocialState extends State<ReviewSocial> {
           ),
         if (_writing)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: 2),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.cardEdge)),
-                  child: TextField(
-                    controller: _text,
-                    autofocus: true,
-                    minLines: 2,
-                    maxLines: 6,
-                    maxLength: ReviewReply.maxText,
-                    buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
-                    onChanged: (_) => setState(() => _error = null),
-                    style: ts(15, color: c.text, height: 1.45),
-                    decoration: InputDecoration.collapsed(hintText: 'Write a reply', hintStyle: ts(15, color: c.sub)),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(_error ?? '${_text.text.runes.length} / ${ReviewReply.maxText}', style: ts(12, color: _error == null ? c.sub : c.accentInk)),
-                ),
-                const SizedBox(height: 8),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Expanded(child: SsButton(label: 'Cancel', secondary: true, onTap: _busy ? () {} : () => setState(() => _writing = false))),
-                    const SizedBox(width: 10),
-                    Expanded(child: SsButton(label: 'Post reply', busy: _busy, onTap: () => unawaited(_post()))),
+                    Expanded(
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                        alignment: Alignment.centerLeft,
+                        decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(22), border: Border.all(color: c.cardEdge)),
+                        child: TextField(
+                          controller: _text,
+                          autofocus: true,
+                          minLines: 1,
+                          maxLines: 4,
+                          maxLength: ReviewReply.maxText,
+                          buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+                          onChanged: (_) => setState(() => _error = null),
+                          style: ts(14, color: c.text, height: 1.4),
+                          decoration: InputDecoration.collapsed(hintText: _replyTo == null ? 'Reply to ${r.displayName.isEmpty ? '@${r.username}' : r.displayName}' : 'Write a reply', hintStyle: ts(14, color: c.sub)),
+                        ),
+                      ),
+                    ),
+                    IconBtn(I.x, label: 'Cancel reply', plain: true, onTap: _busy ? () {} : () => setState(() => _writing = false)),
+                    _SendButton(busy: _busy, onTap: () => unawaited(_post())),
                   ],
                 ),
+                // The count only appears when it matters: near the limit, or when something is wrong.
+                if (_error != null || _text.text.runes.length > ReviewReply.maxText * 0.8)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 14, top: 2),
+                    child: Text(_error ?? '${_text.text.runes.length} / ${ReviewReply.maxText}', style: ts(12, color: _error == null ? c.sub : c.accentInk)),
+                  ),
               ],
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The round send button next to the reply box. Named 'Post reply' for screen readers.
+class _SendButton extends StatelessWidget {
+  const _SendButton({required this.busy, required this.onTap});
+  final bool busy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Ss.of(context);
+    return Tap(
+      label: 'Post reply',
+      onTap: busy ? () {} : onTap,
+      child: Container(
+        width: 44,
+        height: 44,
+        alignment: Alignment.center,
+        child: Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: c.accent),
+          child: busy ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.onAccent)) : Ic(I.send, size: 18, color: c.onAccent),
+        ),
+      ),
     );
   }
 }
@@ -368,40 +414,43 @@ class _ReplyTile extends StatelessWidget {
     final c = Ss.of(context);
     final name = reply.displayName.isEmpty ? '@${reply.username}' : reply.displayName;
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              ProfileAvatar(reply.avatar, size: 28),
-              const SizedBox(width: 8),
-              Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: FontWeight.w600))),
-              if (reply.createdAt != null) Text(fmtDate(reply.createdAt!), style: ts(12, color: c.sub)),
+              ProfileAvatar(reply.avatar, size: 20),
+              const SizedBox(width: 6),
+              Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: FontWeight.w600))),
+              if (reply.createdAt != null) Text(' · ${fmtDate(reply.createdAt!)}', style: ts(12, color: c.sub)),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(reply.text, style: ts(14, height: 1.45, color: c.text)),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              ReactionBar(votes: reply.votes, uid: uid, label: 'reply', onVote: (v) async {
-                  await ReviewStore.instance.voteReply(reply, uid!, v);
-                  if (v == 1) unawaited(onLiked?.call() ?? Future<void>.value());
-                }),
-              if (onReply != null)
-                Tap(
-                  label: 'Reply to $name',
-                  onTap: onReply,
-                  child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Center(child: Text('Reply', style: ts(14, w: FontWeight.w600, color: c.sub))))),
-                ),
-              if (canDelete)
-                Tap(
-                  label: 'Delete this reply',
-                  onTap: onDelete,
-                  child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Center(child: Text('Delete', style: ts(14, w: FontWeight.w600, color: c.sub))))),
-                ),
-            ],
+          const SizedBox(height: 3),
+          Text(reply.text, style: ts(13, height: 1.4, color: c.text)),
+          Transform.translate(
+            offset: const Offset(-8, 0),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ReactionBar(votes: reply.votes, uid: uid, label: 'reply', dense: true, onVote: (v) async {
+                    await ReviewStore.instance.voteReply(reply, uid!, v);
+                    if (v == 1) unawaited(onLiked?.call() ?? Future<void>.value());
+                  }),
+                if (onReply != null)
+                  Tap(
+                    label: 'Reply to $name',
+                    onTap: onReply,
+                    child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(child: Text('Reply', style: ts(12, w: FontWeight.w600, color: c.sub))))),
+                  ),
+                if (canDelete)
+                  Tap(
+                    label: 'Delete this reply',
+                    onTap: onDelete,
+                    child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(child: Text('Delete', style: ts(12, w: FontWeight.w600, color: c.sub))))),
+                  ),
+              ],
+            ),
           ),
         ],
       ),

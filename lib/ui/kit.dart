@@ -36,6 +36,7 @@ abstract final class I {
   static const star = '<path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/>';
   static const plus = '<path d="M12 5v14M5 12h14"/>';
   static const back = '<path d="m15 5-7 7 7 7"/>';
+  static const send = '<path d="M4 12 20 4l-6 16-3-7z"/>';
   static const chevR = '<path d="m9 5 7 7-7 7"/>';
   static const x = '<path d="m6 6 12 12M18 6 6 18"/>';
   static const trash = '<path d="M4 7h16M10 11v6m4-6v6M6 7l1 12h10l1-12M9 7V4h6v3"/>';
