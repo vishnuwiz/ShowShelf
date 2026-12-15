@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../account.dart';
 import '../data.dart';
 import '../list_store.dart';
 import '../profile.dart';
+import '../review_store.dart';
 import '../shell.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -126,6 +129,8 @@ class _ProfileScreenState extends State<ProfileScreen> with SingleTickerProvider
               ],
             ],
             const SizedBox(height: 24),
+            px(const _FriendsLink()),
+            const SizedBox(height: 12),
             px(const _ListsLink()),
             const SizedBox(height: 12),
             px(
@@ -270,6 +275,50 @@ class _NumbersCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: cardDeco(c, kRCard),
       child: Column(children: [row(0), Container(height: 1, color: c.line), row(2)]),
+    );
+  }
+}
+
+/// The way into Friends: the people you follow and what they have reviewed. Hidden when signed out
+/// or when reviews are unavailable.
+class _FriendsLink extends StatelessWidget {
+  const _FriendsLink();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ReviewStore.instance.available || AccountScope.maybeOf(context)?.user == null) return const SizedBox.shrink();
+    final c = Ss.of(context);
+    return Tap(
+      label: 'Friends. People you follow and what they review',
+      press: false,
+      onTap: () => unawaited(openFriends(context)),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 64),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: cardDeco(c, kRCard),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: c.isDark ? c.bg2 : c.bg, borderRadius: BorderRadius.circular(12)),
+              child: Ic(I.users, size: 20, color: c.text),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Friends', style: ts(16, w: FontWeight.w600)),
+                  Text('People you follow and what they review', style: ts(13, color: c.sub)),
+                ],
+              ),
+            ),
+            Ic(I.chevR, size: 20, color: c.sub),
+          ],
+        ),
+      ),
     );
   }
 }

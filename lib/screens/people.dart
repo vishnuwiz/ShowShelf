@@ -38,21 +38,6 @@ ReviewItem reviewItem(BuildContext context, UserReview r, {required String? me, 
   );
 }
 
-/// Header button on Home that opens [FriendsScreen]. Hidden when signed out or when reviews are unavailable.
-class FriendsButton extends StatelessWidget {
-  const FriendsButton({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final uid = AccountScope.maybeOf(context)?.user?.uid;
-    if (uid == null || !ReviewStore.instance.available) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: IconBtn(I.users, label: 'Friends', onTap: () => unawaited(openFriends(context))),
-    );
-  }
-}
-
 class _Header extends StatelessWidget {
   const _Header(this.title);
   final String title;

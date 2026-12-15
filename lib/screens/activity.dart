@@ -18,7 +18,7 @@ String activityText(ActivityItem a) {
   return '$who ${a.kind == 'like' ? 'liked' : 'replied to'} $what';
 }
 
-/// Header button on Home that opens [ActivityScreen] and shows a dot while something is unread.
+/// The bell in Home's header: opens [ActivityScreen] and shows a dot while something is unread.
 /// Hidden when signed out or when reviews are unavailable.
 class ActivityButton extends StatefulWidget {
   const ActivityButton({super.key});
@@ -47,7 +47,7 @@ class _ActivityButtonState extends State<ActivityButton> {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: IconBtn(
-        I.chat,
+        I.bell,
         label: _unread ? 'Activity, new replies and likes' : 'Activity',
         badge: _unread,
         onTap: () async {
