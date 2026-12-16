@@ -323,6 +323,9 @@ class Tmdb extends ChangeNotifier {
     return _reviews[show.id] = out;
   }
 
+  /// Trailers are often only in the film's own language, so ask for the common ones and prefer English.
+  static const _videoLanguages = 'en,hi,ta,te,ml,kn,bn,mr,pa,ko,ja,zh,fr,es,de,it,pt,ru,tr,ar,null';
+
   final Map<String, Trailer?> _trailers = {};
 
   /// The best trailer for [show] on YouTube: an official trailer first, then any trailer, then a teaser,
@@ -331,10 +334,10 @@ class Tmdb extends ChangeNotifier {
   Future<Trailer?> trailer(Show show) async {
     if (!enabled || !show.isRemote) return null;
     if (_trailers.containsKey(show.id)) return _trailers[show.id];
-    final j = await _get('/${show.isMovie ? 'movie' : 'tv'}/${show.id.substring(1)}/videos', const {'language': 'en-US', 'include_video_language': 'en,null'});
+    final j = await _get('/${show.isMovie ? 'movie' : 'tv'}/${show.id.substring(1)}/videos', const {'language': 'en-US', 'include_video_language': _videoLanguages});
     if (j == null) return null;
     final ok = RegExp(r'^[A-Za-z0-9_-]{6,20}$');
-    final found = <(int, DateTime, Trailer)>[];
+    final found = <(int, int, DateTime, Trailer)>[];
     for (final v in ((j['results'] as List?) ?? const []).whereType<Map>()) {
       final key = '${v['key'] ?? ''}';
       if ('${v['site']}' != 'YouTube' || !ok.hasMatch(key)) continue;
@@ -343,10 +346,15 @@ class Tmdb extends ChangeNotifier {
       final official = v['official'] == true;
       final rank = (type == 'Trailer' ? 0 : 2) + (official ? 0 : 1);
       final name = '${v['name'] ?? ''}'.trim();
-      found.add((rank, DateTime.tryParse('${v['published_at'] ?? ''}') ?? DateTime(1970), Trailer(key: key, name: name.isEmpty ? 'Trailer' : name, teaser: type == 'Teaser')));
+      final lang = '${v['iso_639_1'] ?? 'en'}';
+      found.add((rank, lang == 'en' ? 0 : 1, DateTime.tryParse('${v['published_at'] ?? ''}') ?? DateTime(1970), Trailer(key: key, name: name.isEmpty ? 'Trailer' : name, teaser: type == 'Teaser')));
     }
-    found.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : b.$2.compareTo(a.$2));
-    return _trailers[show.id] = found.isEmpty ? null : found.first.$3;
+    found.sort((a, b) {
+      if (a.$1 != b.$1) return a.$1.compareTo(b.$1);
+      if (a.$2 != b.$2) return a.$2.compareTo(b.$2);
+      return b.$3.compareTo(a.$3);
+    });
+    return _trailers[show.id] = found.isEmpty ? null : found.first.$4;
   }
 
   final Map<String, Map<String, dynamic>> _providers = {};

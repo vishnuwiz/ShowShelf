@@ -51,6 +51,26 @@ void main() {
       expect(await fakeTmdb().trailer(betaSeries), isNull);
     });
 
+    test('a trailer in another language is used when there is no English one, and English wins when there is', () async {
+      final only = scriptedTmdb({
+        '/movie/100/videos': {
+          'results': [
+            {'site': 'YouTube', 'type': 'Trailer', 'official': true, 'key': 'hindi123456', 'name': 'Trailer', 'iso_639_1': 'hi'},
+          ],
+        },
+      });
+      expect((await only.trailer(alphaMovie))?.key, 'hindi123456');
+      final both = scriptedTmdb({
+        '/movie/100/videos': {
+          'results': [
+            {'site': 'YouTube', 'type': 'Trailer', 'official': true, 'key': 'hindi123456', 'name': 'Trailer', 'iso_639_1': 'hi', 'published_at': '2024-09-01T00:00:00.000Z'},
+            {'site': 'YouTube', 'type': 'Trailer', 'official': true, 'key': 'english1234', 'name': 'Trailer', 'iso_639_1': 'en', 'published_at': '2024-01-01T00:00:00.000Z'},
+          ],
+        },
+      });
+      expect((await both.trailer(alphaMovie))?.key, 'english1234');
+    });
+
     test('a teaser is used when there is no trailer', () async {
       final tmdb = scriptedTmdb({
         '/movie/100/videos': {
