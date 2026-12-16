@@ -1,11 +1,17 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data.dart';
-import '../link_opener.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../tmdb.dart';
 import '../ui/kit.dart';
+
+/// Opens a link outside the app. Tests replace it so no real browser is started.
+class LinkOpener {
+  static Future<bool> Function(Uri uri) open = (uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
+}
 
 /// "Watch trailer" on a title page. Nothing is drawn while TMDB is being asked, when the title has no
 /// trailer, and when TMDB cannot answer, since a trailer is never essential.
@@ -20,7 +26,16 @@ class TrailerButton extends StatefulWidget {
 class _TrailerButtonState extends State<TrailerButton> {
   late final Future<Trailer?>? _future = Tmdb.instance.enabled && widget.show.isRemote ? Tmdb.instance.trailer(widget.show) : null;
 
-  Future<void> _play(Trailer t) => openLink(context, t.uri, failure: 'Could not open YouTube. The link is copied.');
+  Future<void> _play(Trailer t) async {
+    final s = AppScope.of(context);
+    var opened = false;
+    try {
+      opened = await LinkOpener.open(t.uri);
+    } catch (_) {}
+    if (opened || !mounted) return;
+    await Clipboard.setData(ClipboardData(text: t.uri.toString()));
+    if (mounted) s.showToast('Could not open YouTube. The link is copied.');
+  }
 
   @override
   Widget build(BuildContext context) {

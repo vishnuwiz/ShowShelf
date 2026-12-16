@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:showshelf/data.dart';
 import 'package:showshelf/haptics.dart';
-import 'package:showshelf/link_opener.dart';
 import 'package:showshelf/main.dart';
 import 'package:showshelf/profile.dart';
+import 'package:showshelf/screens/trailer.dart';
 import 'package:showshelf/state.dart';
 import 'package:showshelf/tmdb.dart';
 

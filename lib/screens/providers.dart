@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data.dart';
-import '../link_opener.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../tmdb.dart';
@@ -68,30 +67,9 @@ class _WatchProvidersSectionState extends State<WatchProvidersSection> {
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                     child: Text(label, style: ts(13, w: FontWeight.w600, color: c.sub)),
                   ),
-                  HRow(arrows: false, children: [for (final p in list) _ProviderTile(p, link: data?.link)]),
+                  HRow(arrows: false, children: [for (final p in list) _ProviderTile(p)]),
                   const SizedBox(height: 14),
                 ],
-            if (!loading && data != null && !data.isEmpty && data.link != null) ...[
-              px(
-                Tap(
-                  label: 'See all options on TMDB',
-                  onTap: () => openLink(context, data.link!, failure: 'Could not open TMDB. The link is copied.'),
-                  child: Container(
-                    height: 48,
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: c.isDark ? c.line : c.edge)),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('See all options', style: ts(15, w: FontWeight.w600)),
-                        const SizedBox(width: 6),
-                        Text('opens TMDB', style: ts(13, color: c.sub)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
             if (!loading) px(Text('Availability in ${data?.region ?? _region} from JustWatch, via TMDB.', style: ts(12, color: c.sub, height: 1.4))),
           ],
         );
@@ -101,17 +79,14 @@ class _WatchProvidersSectionState extends State<WatchProvidersSection> {
 }
 
 class _ProviderTile extends StatelessWidget {
-  const _ProviderTile(this.provider, {this.link});
+  const _ProviderTile(this.provider);
   final WatchProvider provider;
-
-  /// Where tapping goes. Null leaves the tile plain.
-  final Uri? link;
 
   @override
   Widget build(BuildContext context) {
     final c = Ss.of(context);
     final logo = provider.logo;
-    final tile = SizedBox(
+    return SizedBox(
       width: 76,
       child: Column(
         children: [
@@ -139,8 +114,5 @@ class _ProviderTile extends StatelessWidget {
         ],
       ),
     );
-    final l = link;
-    if (l == null) return tile;
-    return Tap(label: '${provider.name}. See all options on TMDB', onTap: () => openLink(context, l, failure: 'Could not open TMDB. The link is copied.'), child: tile);
   }
 }

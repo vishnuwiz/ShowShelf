@@ -47,13 +47,9 @@ class WatchProvider {
 
 /// Where a title can be watched in one country. TMDB supplies this; the data comes from JustWatch.
 class WatchProviders {
-  const WatchProviders({required this.region, this.stream = const [], this.free = const [], this.rent = const [], this.buy = const [], this.link});
+  const WatchProviders({required this.region, this.stream = const [], this.free = const [], this.rent = const [], this.buy = const []});
   final String region; // two-letter country code
   final List<WatchProvider> stream, free, rent, buy;
-
-  /// TMDB's page listing every service for this title in [region], which links on to each one. TMDB has
-  /// one link per country, not one per service.
-  final Uri? link;
   bool get isEmpty => stream.isEmpty && free.isEmpty && rent.isEmpty && buy.isEmpty;
 }
 
@@ -393,9 +389,7 @@ class Tmdb extends ChangeNotifier {
       return out;
     }
 
-    final raw = Uri.tryParse('${here['link'] ?? ''}');
-    final link = raw != null && raw.scheme == 'https' && (raw.host == 'www.themoviedb.org' || raw.host == 'themoviedb.org') ? raw : null;
-    return WatchProviders(region: code, stream: pick(['flatrate']), free: pick(['free', 'ads']), rent: pick(['rent']), buy: pick(['buy']), link: link);
+    return WatchProviders(region: code, stream: pick(['flatrate']), free: pick(['free', 'ads']), rent: pick(['rent']), buy: pick(['buy']));
   }
 
   // ---- suggestions for where the person lives ----
