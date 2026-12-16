@@ -28,6 +28,16 @@ class TmdbReview {
   static String tidy(String raw) => raw.replaceAll('\r\n', '\n').replaceAll('\r', '\n').replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
 }
 
+/// A trailer (or, failing that, a teaser) on YouTube.
+class Trailer {
+  const Trailer({required this.key, required this.name, this.teaser = false});
+  final String key, name;
+  final bool teaser;
+
+  /// The watch page. It opens the YouTube app on a phone and the site in a browser.
+  Uri get uri => Uri.https('www.youtube.com', '/watch', {'v': key});
+}
+
 /// One service that carries a title.
 class WatchProvider {
   const WatchProvider({required this.name, this.logo});
@@ -311,6 +321,32 @@ class Tmdb extends ChangeNotifier {
     }
     out.sort((a, b) => (b.date ?? DateTime(1970)).compareTo(a.date ?? DateTime(1970)));
     return _reviews[show.id] = out;
+  }
+
+  final Map<String, Trailer?> _trailers = {};
+
+  /// The best trailer for [show] on YouTube: an official trailer first, then any trailer, then a teaser,
+  /// newest first within each. Null when there is none, or when TMDB cannot answer (that is not
+  /// remembered, so the next visit asks again).
+  Future<Trailer?> trailer(Show show) async {
+    if (!enabled || !show.isRemote) return null;
+    if (_trailers.containsKey(show.id)) return _trailers[show.id];
+    final j = await _get('/${show.isMovie ? 'movie' : 'tv'}/${show.id.substring(1)}/videos', const {'language': 'en-US', 'include_video_language': 'en,null'});
+    if (j == null) return null;
+    final ok = RegExp(r'^[A-Za-z0-9_-]{6,20}$');
+    final found = <(int, DateTime, Trailer)>[];
+    for (final v in ((j['results'] as List?) ?? const []).whereType<Map>()) {
+      final key = '${v['key'] ?? ''}';
+      if ('${v['site']}' != 'YouTube' || !ok.hasMatch(key)) continue;
+      final type = '${v['type']}';
+      if (type != 'Trailer' && type != 'Teaser') continue;
+      final official = v['official'] == true;
+      final rank = (type == 'Trailer' ? 0 : 2) + (official ? 0 : 1);
+      final name = '${v['name'] ?? ''}'.trim();
+      found.add((rank, DateTime.tryParse('${v['published_at'] ?? ''}') ?? DateTime(1970), Trailer(key: key, name: name.isEmpty ? 'Trailer' : name, teaser: type == 'Teaser')));
+    }
+    found.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : b.$2.compareTo(a.$2));
+    return _trailers[show.id] = found.isEmpty ? null : found.first.$3;
   }
 
   final Map<String, Map<String, dynamic>> _providers = {};
