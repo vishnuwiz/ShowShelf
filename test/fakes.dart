@@ -232,6 +232,20 @@ Tmdb fakeTmdb({
         };
       case '/movie/100':
         return {...movieJson(100, 'Alpha Movie', r: 8.1), 'runtime': 125, 'genres': [{'id': 18, 'name': 'Drama'}], 'credits': {'cast': [{'id': 500, 'name': 'Ana Actor', 'character': 'The Hero'}], 'crew': [{'job': 'Director', 'id': 501, 'name': 'Dee Rector'}]}};
+      case '/movie/100/videos':
+        return {
+          'results': [
+            {'site': 'Vimeo', 'type': 'Trailer', 'official': true, 'key': 'vimeo1234', 'name': 'Not on YouTube', 'published_at': '2024-06-01T00:00:00.000Z'},
+            {'site': 'YouTube', 'type': 'Teaser', 'official': true, 'key': 'teaser12345', 'name': 'Teaser', 'published_at': '2024-05-01T00:00:00.000Z'},
+            {'site': 'YouTube', 'type': 'Trailer', 'official': false, 'key': 'fan12345678', 'name': 'Fan trailer', 'published_at': '2024-07-01T00:00:00.000Z'},
+            {'site': 'YouTube', 'type': 'Trailer', 'official': true, 'key': 'old12345678', 'name': 'Old trailer', 'published_at': '2023-01-01T00:00:00.000Z'},
+            {'site': 'YouTube', 'type': 'Trailer', 'official': true, 'key': 'new12345678', 'name': 'Official trailer', 'published_at': '2024-02-01T00:00:00.000Z'},
+            {'site': 'YouTube', 'type': 'Clip', 'official': true, 'key': 'clip1234567', 'name': 'A clip', 'published_at': '2024-08-01T00:00:00.000Z'},
+            {'site': 'YouTube', 'type': 'Trailer', 'official': true, 'key': 'bad key!', 'name': 'Bad key', 'published_at': '2025-01-01T00:00:00.000Z'},
+          ],
+        };
+      case '/tv/200/videos':
+        return {'results': []};
       case '/movie/100/external_ids':
         return {'imdb_id': 'tt0100100'};
       case '/tv/200/external_ids':

@@ -14,6 +14,7 @@ import 'person.dart';
 import 'providers.dart';
 import 'lists.dart';
 import 'reviews.dart';
+import 'trailer.dart';
 
 /// Scroll page with a parallax backdrop, back button and overlapping poster.
 class _DetailScaffold extends StatefulWidget {
@@ -261,6 +262,7 @@ class MovieScreen extends StatelessWidget {
           ),
         ),
         if (t.syn.isNotEmpty) ...[const H2('Synopsis', top: 22, bottom: 8), px(Text(t.syn, style: ts(15, height: 1.55, color: c.sub)))],
+        TrailerButton(t),
         AddToListButton(t),
         CastCrew(t),
         WatchProvidersSection(t),
@@ -379,6 +381,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
             ),
           ),
         ),
+        TrailerButton(t),
         AddToListButton(t),
         CastCrew(t),
         WatchProvidersSection(t),
