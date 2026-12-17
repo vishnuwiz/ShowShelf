@@ -277,7 +277,7 @@ class _FeedTabState extends State<_FeedTab> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (loading)
-              for (var i = 0; i < 2; i++) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 10), child: Shimmer(width: null, height: 120, radius: 18))
+              for (var i = 0; i < 2; i++) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: Shimmer(width: null, height: 120, radius: 18))
             else if (snap.hasError)
               _ErrorCard(snap.error, onRetry: () => setState(() {
                 _future = widget.load();
@@ -291,7 +291,7 @@ class _FeedTabState extends State<_FeedTab> {
                 ),
               )
             else ...[
-              for (final r in list.take(_shown)) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: ReviewCard(r)),
+              for (final r in list.take(_shown)) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: ReviewCard(r)),
               if (list.length > _shown) _MoreButton(onTap: () => setState(() => _shown += 5)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
@@ -392,12 +392,12 @@ class _ReviewCardState extends State<ReviewCard> {
     return LayoutBuilder(
       builder: (context, box) {
         final tp = TextPainter(text: TextSpan(text: r.text, style: style), maxLines: _collapsedLines, textDirection: TextDirection.ltr)
-          ..layout(maxWidth: box.maxWidth - 32);
+          ..layout(maxWidth: box.maxWidth - 28);
         final long = !hidden && tp.didExceedMaxLines;
         tp.dispose();
         return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: cardDeco(c, 18, color: r.mine ? c.accent.withValues(alpha: .10) : null),
+          padding: EdgeInsets.fromLTRB(14, 12, 14, widget.actions == null ? 12 : 2),
+          decoration: cardDeco(c, 16, color: r.mine ? c.accent.withValues(alpha: .10) : null),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -410,22 +410,25 @@ class _ReviewCardState extends State<ReviewCard> {
                       Row(
                         children: [
                           if (r.avatar != null)
-                            ProfileAvatar(r.avatar!, size: 36)
+                            ProfileAvatar(r.avatar!, size: 28)
                           else
                             Container(
-                              width: 36,
-                              height: 36,
+                              width: 28,
+                              height: 28,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(shape: BoxShape.circle, color: c.accent),
-                              child: Text(String.fromCharCode(r.author.runes.first).toUpperCase(), style: ts(15, w: FontWeight.w700, color: c.onAccent)),
+                              child: Text(String.fromCharCode(r.author.runes.first).toUpperCase(), style: ts(12, w: FontWeight.w700, color: c.onAccent)),
                             ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 8),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            child: Row(
                               children: [
-                                Text(r.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(14, w: FontWeight.w600)),
-                                if (r.mine || r.date != null) Text([if (r.mine) 'Your review', if (r.date != null) fmtDate(r.date!)].join(' · '), style: ts(12, color: c.sub)),
+                                Flexible(flex: 3, child: Text(r.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(14, w: FontWeight.w600))),
+                                if (r.mine || r.date != null)
+                                  Flexible(
+                                    flex: 2,
+                                    child: Text(' · ${[if (r.mine) 'You', if (r.date != null) fmtDate(r.date!)].join(' · ')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, color: c.sub)),
+                                  ),
                               ],
                             ),
                           ),
@@ -440,21 +443,21 @@ class _ReviewCardState extends State<ReviewCard> {
                 _tapIf(
                   r.onTitle,
                   'Open ${r.title}',
-                  Padding(padding: const EdgeInsets.only(top: 8), child: Text('on ${r.title}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: FontWeight.w600, color: c.accentInk))),
+                  Padding(padding: const EdgeInsets.only(top: 4), child: Text('on ${r.title}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, w: FontWeight.w600, color: c.accentInk))),
                 ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               if (hidden)
                 Tap(
                   label: 'Contains spoilers. Show review',
                   onTap: () => setState(() => _revealed = true),
                   child: Container(
-                    constraints: const BoxConstraints(minHeight: 56),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    constraints: const BoxConstraints(minHeight: 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.cardEdge)),
                     child: Row(
                       children: [
-                        Expanded(child: Text('Contains spoilers', style: ts(14, w: FontWeight.w600))),
-                        Text('Show', style: ts(14, w: FontWeight.w600, color: c.accentInk)),
+                        Expanded(child: Text('Contains spoilers', style: ts(13, w: FontWeight.w600))),
+                        Text('Show', style: ts(13, w: FontWeight.w600, color: c.accentInk)),
                       ],
                     ),
                   ),
@@ -581,13 +584,13 @@ class _ShelfTabState extends State<_ShelfTab> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (loading)
-              for (var i = 0; i < 2; i++) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 10), child: Shimmer(width: null, height: 120, radius: 18))
+              for (var i = 0; i < 2; i++) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: Shimmer(width: null, height: 120, radius: 18))
             else if (snap.hasError)
               _ErrorCard(snap.error, onRetry: _reload)
             else ...[
               if (canWrite && mine == null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                   child: _writing
                       ? _Composer(
                           show: widget.show,
@@ -612,7 +615,7 @@ class _ShelfTabState extends State<_ShelfTab> {
                 ),
               if (mine != null && !_writing)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                   child: ReviewCard(
                     item(mine),
                     actions: ReviewSocial(
@@ -639,7 +642,7 @@ class _ShelfTabState extends State<_ShelfTab> {
                 ),
               if (mine != null && _writing)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                   child: _Composer(
                     show: widget.show,
                     uid: uid!,
@@ -665,7 +668,7 @@ class _ShelfTabState extends State<_ShelfTab> {
                 ),
               for (final r in others.take(_shown))
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                   child: ReviewCard(
                     item(r),
                     actions: ReviewSocial(review: r, replies: repliesTo(r), uid: uid, profile: profile, titleName: widget.show.title, onChanged: _reload),
@@ -756,13 +759,12 @@ class _ComposerState extends State<_Composer> {
   Widget build(BuildContext context) {
     final c = Ss.of(context);
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: cardDeco(c, 18),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: cardDeco(c, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(widget.existing == null ? 'Your review' : 'Edit your review', style: ts(15, w: FontWeight.w600)),
-          const SizedBox(height: 4),
+          Text(widget.existing == null ? 'Your review' : 'Edit your review', style: ts(14, w: FontWeight.w600)),
           Row(
             children: [
               for (var n = 1; n <= 5; n++)
@@ -773,18 +775,18 @@ class _ComposerState extends State<_Composer> {
                   child: SizedBox(
                     width: 44,
                     height: 44,
-                    child: Center(child: Ic(I.star, size: 26, stroke: 1.6, fill: n <= (_stars ?? 0), color: n <= (_stars ?? 0) ? c.accentInk : c.sub)),
+                    child: Center(child: Ic(I.star, size: 24, stroke: 1.6, fill: n <= (_stars ?? 0), color: n <= (_stars ?? 0) ? c.accentInk : c.sub)),
                   ),
                 ),
             ],
           ),
           Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.cardEdge)),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.cardEdge)),
             child: TextField(
               controller: _text,
-              minLines: 4,
-              maxLines: 8,
+              minLines: 2,
+              maxLines: 6,
               maxLength: UserReview.maxText,
               buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
               onChanged: (_) => setState(() => _error = null),
@@ -792,20 +794,22 @@ class _ComposerState extends State<_Composer> {
               decoration: InputDecoration.collapsed(hintText: 'What did you think of ${widget.show.title}?', hintStyle: ts(15, color: c.sub)),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              _error ?? '${_text.text.runes.length} / ${UserReview.maxText}',
-              style: ts(12, color: _error == null ? c.sub : c.accentInk),
+          // The count only appears when it matters: near the limit, or when something is wrong.
+          if (_error != null || _text.text.runes.length > UserReview.maxText * 0.8)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                _error ?? '${_text.text.runes.length} / ${UserReview.maxText}',
+                style: ts(12, color: _error == null ? c.sub : c.accentInk),
+              ),
             ),
-          ),
           Row(
             children: [
-              Expanded(child: Text('Contains spoilers', style: ts(14, color: c.text))),
+              Expanded(child: Text('Contains spoilers', style: ts(13, color: c.text))),
               SsSwitch(on: _spoiler, label: 'Contains spoilers', onTap: () => setState(() => _spoiler = !_spoiler)),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Row(
             children: [
               Expanded(child: SsButton(label: 'Cancel', secondary: true, onTap: _busy ? () {} : widget.onCancel)),

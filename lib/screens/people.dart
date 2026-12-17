@@ -178,7 +178,7 @@ class _ReviewerScreenState extends State<ReviewerScreen> {
                   _message(context, 'No reviews yet.')
                 else
                   for (final r in data.reviews)
-                    Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: ReviewCard(reviewItem(context, r, me: me, openAuthor: false))),
+                    Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: ReviewCard(reviewItem(context, r, me: me, openAuthor: false))),
               ],
             );
           },
@@ -263,7 +263,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                     _message(context, 'Nothing yet. Reviews from the people you follow show up here.')
                   else
                     for (final r in data.reviews)
-                      Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: ReviewCard(reviewItem(context, r, me: me))),
+                      Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: ReviewCard(reviewItem(context, r, me: me))),
                 ],
               );
             },
