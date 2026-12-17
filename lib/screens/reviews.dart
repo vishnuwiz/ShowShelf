@@ -626,12 +626,12 @@ class _ShelfTabState extends State<_ShelfTab> {
                         Tap(
                           label: 'Edit your review',
                           onTap: () => setState(() => _writing = true),
-                          child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Center(child: Text('Edit', style: ts(14, w: FontWeight.w600, color: c.accentInk))))),
+                          child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(widthFactor: 1, child: Text('Edit', style: ts(13, w: FontWeight.w600, color: c.accentInk))))),
                         ),
                         Tap(
                           label: 'Delete your review',
                           onTap: () => unawaited(_delete(mine)),
-                          child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Center(child: Text('Delete', style: ts(14, w: FontWeight.w600, color: c.sub))))),
+                          child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(widthFactor: 1, child: Text('Delete', style: ts(13, w: FontWeight.w600, color: c.sub))))),
                         ),
                       ],
                     ),

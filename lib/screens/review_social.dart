@@ -441,13 +441,13 @@ class _ReplyTile extends StatelessWidget {
                   Tap(
                     label: 'Reply to $name',
                     onTap: onReply,
-                    child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(child: Text('Reply', style: ts(12, w: FontWeight.w600, color: c.sub))))),
+                    child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(widthFactor: 1, child: Text('Reply', style: ts(12, w: FontWeight.w600, color: c.sub))))),
                   ),
                 if (canDelete)
                   Tap(
                     label: 'Delete this reply',
                     onTap: onDelete,
-                    child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(child: Text('Delete', style: ts(12, w: FontWeight.w600, color: c.sub))))),
+                    child: SizedBox(height: 44, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Center(widthFactor: 1, child: Text('Delete', style: ts(12, w: FontWeight.w600, color: c.sub))))),
                   ),
               ],
             ),

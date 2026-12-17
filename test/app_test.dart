@@ -645,6 +645,26 @@ void main() {
     expect(store.lists.where((l) => l.id == 'mine1'), isEmpty);
   });
 
+  testWidgets('Edit and Delete size to their text instead of stretching across the card', (tester) async {
+    final store = FakeReviewStore([
+      UserReview(titleId: 'm100', uid: 'me', username: 'tester', displayName: 'Tester', avatar: 1, rating: 5, text: 'Mine', createdAt: DateTime(2024, 1, 2)),
+    ]);
+    final before = ReviewStore.instance;
+    ReviewStore.instance = store;
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    await tapTab(tester, 'Discover');
+    await tapSeen(tester, find.text('Alpha Movie').first);
+    await tester.scrollUntilVisible(find.text('Reviews'), 200, scrollable: mainScroll());
+    await tapSeen(tester, find.text('ShowShelf').last);
+
+    // The test font is wide, so a row may wrap here; what matters is that a button is no wider than its word.
+    for (final label in ['Edit your review', 'Delete your review']) {
+      final box = find.byWidgetPredicate((w) => w is Tap && w.label == label);
+      expect(tester.getSize(box).width, lessThan(140), reason: label);
+    }
+  });
+
   testWidgets('like, dislike and reply on a ShowShelf review', (tester) async {
     final store = FakeReviewStore([
       UserReview(titleId: 'm100', uid: 'other', username: 'otto', displayName: 'Otto', avatar: 1, rating: 5, text: 'Otto loved it', createdAt: DateTime(2024, 1, 2)),
