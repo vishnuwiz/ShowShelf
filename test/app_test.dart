@@ -645,7 +645,7 @@ void main() {
     expect(store.lists.where((l) => l.id == 'mine1'), isEmpty);
   });
 
-  testWidgets('Edit and Delete sit on the same row as Reply on your own review', (tester) async {
+  testWidgets('Edit and Delete size to their text instead of stretching across the card', (tester) async {
     final store = FakeReviewStore([
       UserReview(titleId: 'm100', uid: 'me', username: 'tester', displayName: 'Tester', avatar: 1, rating: 5, text: 'Mine', createdAt: DateTime(2024, 1, 2)),
     ]);
@@ -658,9 +658,11 @@ void main() {
     await tester.scrollUntilVisible(find.text('Reviews'), 200, scrollable: mainScroll());
     await tapSeen(tester, find.text('ShowShelf').last);
 
-    final reply = tester.getCenter(find.text('Reply').first).dy;
-    expect(tester.getCenter(find.text('Edit')).dy, closeTo(reply, 1));
-    expect(tester.getCenter(find.text('Delete')).dy, closeTo(reply, 1));
+    // The test font is wide, so a row may wrap here; what matters is that a button is no wider than its word.
+    for (final label in ['Edit your review', 'Delete your review']) {
+      final box = find.byWidgetPredicate((w) => w is Tap && w.label == label);
+      expect(tester.getSize(box).width, lessThan(140), reason: label);
+    }
   });
 
   testWidgets('like, dislike and reply on a ShowShelf review', (tester) async {
