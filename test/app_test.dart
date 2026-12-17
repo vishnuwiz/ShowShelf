@@ -645,6 +645,24 @@ void main() {
     expect(store.lists.where((l) => l.id == 'mine1'), isEmpty);
   });
 
+  testWidgets('Edit and Delete sit on the same row as Reply on your own review', (tester) async {
+    final store = FakeReviewStore([
+      UserReview(titleId: 'm100', uid: 'me', username: 'tester', displayName: 'Tester', avatar: 1, rating: 5, text: 'Mine', createdAt: DateTime(2024, 1, 2)),
+    ]);
+    final before = ReviewStore.instance;
+    ReviewStore.instance = store;
+    addTearDown(() => ReviewStore.instance = before);
+    await boot(tester, saved: savedLibrary(), user: const AppUser(uid: 'me'));
+    await tapTab(tester, 'Discover');
+    await tapSeen(tester, find.text('Alpha Movie').first);
+    await tester.scrollUntilVisible(find.text('Reviews'), 200, scrollable: mainScroll());
+    await tapSeen(tester, find.text('ShowShelf').last);
+
+    final reply = tester.getCenter(find.text('Reply').first).dy;
+    expect(tester.getCenter(find.text('Edit')).dy, closeTo(reply, 1));
+    expect(tester.getCenter(find.text('Delete')).dy, closeTo(reply, 1));
+  });
+
   testWidgets('like, dislike and reply on a ShowShelf review', (tester) async {
     final store = FakeReviewStore([
       UserReview(titleId: 'm100', uid: 'other', username: 'otto', displayName: 'Otto', avatar: 1, rating: 5, text: 'Otto loved it', createdAt: DateTime(2024, 1, 2)),
