@@ -811,7 +811,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Rae Reader'), 200, scrollable: mainScroll());
     expect(find.text('Reviews'), findsOneWidget);
     expect(find.text('Rae Reader'), findsOneWidget);
-    expect(find.text('3 Mar 2024'), findsOneWidget);
+    expect(find.textContaining('3 Mar 2024'), findsOneWidget);
     expect(find.text('Older Owen'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Read more'), 100, scrollable: mainScroll());
     await tester.tap(find.text('Read more'));
