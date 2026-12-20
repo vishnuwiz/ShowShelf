@@ -104,6 +104,53 @@ void main() {
     expect(t.titleOf(show, 2, 1), 'Episode 1');
   });
 
+  test('episode details carry air date, rating, crew and guest stars', () async {
+    final t = Tmdb(
+      key: 'abc123',
+      client: MockClient((req) async {
+        if (!req.url.path.endsWith('/tv/42/season/1')) return http.Response('{"episodes":[]}', 200);
+        return http.Response(
+          jsonEncode({
+            'episodes': [
+              {
+                'episode_number': 1,
+                'name': 'Opening',
+                'air_date': '2022-05-01',
+                'vote_average': 7.8,
+                'vote_count': 3,
+                'crew': [
+                  {'name': 'Ann', 'job': 'Director'},
+                  {'name': 'Bob', 'job': 'Writer'},
+                  {'name': 'Bob', 'job': 'Screenplay'},
+                  {'name': 'Cat', 'job': 'Editor'},
+                ],
+                'guest_stars': [
+                  {'name': 'Dan'},
+                  {'name': 'Eve'},
+                ],
+              },
+              {'episode_number': 2, 'name': 'Quiet', 'air_date': '', 'vote_average': 0, 'vote_count': 0},
+            ],
+          }),
+          200,
+        );
+      }),
+    );
+    const show = Show(id: 't42', kind: Kind.series, title: 'Show', pt: 'Show', year: 2022, genre: '', r: 0, h: 0, v: 0, dir: '', syn: '', seasons: [2], detailed: true);
+    await t.loadEpisodes(show);
+
+    final e = t.episode(show, 1, 1)!;
+    expect(e.airDate, DateTime(2022, 5, 1));
+    expect(e.rating, 7.8);
+    expect(e.directors, ['Ann']);
+    expect(e.writers, ['Bob']); // Writer and Screenplay for the same person count once
+    expect(e.guests, ['Dan', 'Eve']);
+    final q = t.episode(show, 1, 2)!;
+    expect(q.airDate, isNull);
+    expect(q.rating, isNull); // nobody voted: no rating, not 0.0
+    expect(q.guests, isEmpty);
+  });
+
   test('an episode without its own runtime uses the series typical length', () {
     expect(Tmdb(key: '').minutesOf(betaSeries, 1, 1), 45);
   });

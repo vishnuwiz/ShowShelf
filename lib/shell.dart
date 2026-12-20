@@ -10,6 +10,7 @@ import 'review_store.dart';
 import 'screens/activity.dart';
 import 'screens/calendar.dart';
 import 'screens/details.dart';
+import 'screens/episode.dart';
 import 'screens/discover.dart';
 import 'screens/home.dart';
 import 'screens/library.dart';
@@ -68,6 +69,14 @@ Future<void> openTitle(BuildContext context, String id) async {
 }
 
 /// Replies and likes on your reviews. Completes when the screen is closed.
+/// Full details of one episode. [replace] swaps the current episode page for the next one,
+/// so Back still returns to the series.
+void openEpisode(BuildContext context, Show show, int season, int ep, {bool replace = false}) {
+  final page = _route(EpisodeScreen(show: show, season: season, ep: ep));
+  final nav = Navigator.of(context);
+  replace ? nav.pushReplacement(page) : nav.push(page);
+}
+
 Future<void> openActivity(BuildContext context) => Navigator.of(context).push(_route(const ActivityScreen()));
 
 /// A reviewer's page: their reviews and a Follow button.

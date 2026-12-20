@@ -209,6 +209,32 @@ void main() {
     expect(find.byType(ConfettiBurst), findsNothing);
   });
 
+  testWidgets('tapping an episode opens its details, and watched can be toggled there', (tester) async {
+    final s = await boot(tester, saved: savedLibrary());
+    await tester.tap(find.text('Beta Series').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Return'));
+    await tester.pumpAndSettle();
+    expect(find.text('Season 2 · Episode 1 · 5 Mar 2024 · 47 min'), findsOneWidget);
+    expect(find.text('Everyone comes home, and nobody is glad.'), findsOneWidget);
+    expect(find.textContaining('8.5'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Dee Director'), 200, scrollable: mainScroll());
+    expect(find.text('Wil Writer'), findsOneWidget);
+    expect(find.text('Gia Guest'), findsOneWidget);
+    expect(find.text('Gaffer Gus'), findsNothing);
+    expect(s.isWatched('t200', 2, 1), isTrue); // the saved library has it watched
+    await tester.tap(find.byWidgetPredicate((w) => w is Tap && w.label == 'Mark as unwatched'));
+    await tester.pump();
+    expect(s.isWatched('t200', 2, 1), isFalse);
+    // Next episode replaces this page; Back then lands on the series, not on episode 1.
+    await tester.tap(find.byWidgetPredicate((w) => w is Tap && w.label == 'Next episode'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Season 2 · Episode 2'), findsOneWidget);
+    await tester.tap(find.byWidgetPredicate((w) => w is IconBtn && w.label == 'Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Episodes'), findsOneWidget);
+  });
+
   testWidgets('finishing one season of several shows the season pill and no confetti', (tester) async {
     final s = await boot(tester, saved: savedLibrary());
     s.markSeason('t200', 1);
