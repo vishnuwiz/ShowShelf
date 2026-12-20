@@ -87,7 +87,7 @@ class EpisodeScreen extends StatelessWidget {
                 Ic(I.star, size: 16, fill: true, color: c.accentInk),
                 const SizedBox(width: 6),
                 Text(info!.rating!.toStringAsFixed(1), style: ts(14, w: FontWeight.w600)),
-                Text(' / 10 · ${info.votes} ${info.votes == 1 ? 'vote' : 'votes'} on TMDB', style: ts(13, color: c.sub)),
+                Flexible(child: Text(' / 10 · ${info.votes} ${info.votes == 1 ? 'vote' : 'votes'} on TMDB', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13, color: c.sub))),
               ],
             ),
           ),

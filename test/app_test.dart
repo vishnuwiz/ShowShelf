@@ -222,10 +222,10 @@ void main() {
     expect(find.text('Wil Writer'), findsOneWidget);
     expect(find.text('Gia Guest'), findsOneWidget);
     expect(find.text('Gaffer Gus'), findsNothing);
-    expect(s.isWatched('t200', 2, 1), isFalse);
-    await tester.tap(find.byWidgetPredicate((w) => w is Tap && w.label == 'Mark as watched'));
+    expect(s.isWatched('t200', 2, 1), isTrue); // the saved library has it watched
+    await tester.tap(find.byWidgetPredicate((w) => w is Tap && w.label == 'Mark as unwatched'));
     await tester.pump();
-    expect(s.isWatched('t200', 2, 1), isTrue);
+    expect(s.isWatched('t200', 2, 1), isFalse);
     // Next episode replaces this page; Back then lands on the series, not on episode 1.
     await tester.tap(find.byWidgetPredicate((w) => w is Tap && w.label == 'Next episode'));
     await tester.pumpAndSettle();
