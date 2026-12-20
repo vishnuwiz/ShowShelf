@@ -10,10 +10,25 @@ import 'region.dart';
 
 /// One episode as TMDB describes it.
 class TmdbEpisode {
-  const TmdbEpisode({required this.name, this.overview = '', this.runtime, this.still});
+  const TmdbEpisode({
+    required this.name,
+    this.overview = '',
+    this.runtime,
+    this.still,
+    this.airDate,
+    this.rating,
+    this.votes = 0,
+    this.directors = const [],
+    this.writers = const [],
+    this.guests = const [],
+  });
   final String name, overview;
   final int? runtime; // minutes, when TMDB has it
   final String? still; // full image URL
+  final DateTime? airDate;
+  final double? rating; // out of 10, when anyone has voted
+  final int votes;
+  final List<String> directors, writers, guests; // guests: guest stars, in billing order
 }
 
 /// One user review of a title, as TMDB has it.
@@ -714,6 +729,11 @@ class Tmdb extends ChangeNotifier {
     );
   }
 
+  static List<String> _crewNamed(Object? crew, String job, {String? also}) => {
+    for (final m in (crew as List?) ?? const [])
+      if (m is Map && m['name'] is String && (m['job'] == job || m['job'] == also)) m['name'] as String,
+  }.toList();
+
   Future<void> _loadSeason(Show show, int season, int tvId) async {
     final j = await _get('/tv/$tvId/season/$season');
     final list = j?['episodes'];
@@ -730,6 +750,15 @@ class Tmdb extends ChangeNotifier {
         overview: (raw['overview'] as String?)?.trim() ?? '',
         runtime: runtime is num && runtime > 0 ? runtime.toInt() : null,
         still: still is String ? '$_img/w300$still' : null,
+        airDate: DateTime.tryParse((raw['air_date'] as String?) ?? ''),
+        rating: raw['vote_average'] is num && (raw['vote_count'] as num? ?? 0) > 0 ? (raw['vote_average'] as num).toDouble() : null,
+        votes: (raw['vote_count'] as num?)?.toInt() ?? 0,
+        directors: _crewNamed(raw['crew'], 'Director'),
+        writers: _crewNamed(raw['crew'], 'Writer', also: 'Screenplay'),
+        guests: [
+          for (final g in (raw['guest_stars'] as List?) ?? const [])
+            if (g is Map && g['name'] is String) g['name'] as String,
+        ].take(12).toList(),
       );
     }
     notifyListeners();

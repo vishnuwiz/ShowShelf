@@ -314,7 +314,23 @@ Tmdb fakeTmdb({
       case '/tv/200/season/2':
         return {
           'episodes': [
-            {'episode_number': 1, 'name': 'Return', 'runtime': 47},
+            {
+              'episode_number': 1,
+              'name': 'Return',
+              'runtime': 47,
+              'overview': 'Everyone comes home, and nobody is glad.',
+              'air_date': '2024-03-05',
+              'vote_average': 8.46,
+              'vote_count': 12,
+              'crew': [
+                {'name': 'Dee Director', 'job': 'Director'},
+                {'name': 'Wil Writer', 'job': 'Writer'},
+                {'name': 'Gaffer Gus', 'job': 'Gaffer'},
+              ],
+              'guest_stars': [
+                {'name': 'Gia Guest'},
+              ],
+            },
             {'episode_number': 2, 'name': 'Finale', 'runtime': 52},
           ],
         };

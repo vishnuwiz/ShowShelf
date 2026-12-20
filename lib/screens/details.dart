@@ -413,6 +413,13 @@ class _EpisodeRow extends StatelessWidget {
       ),
       child: Row(
         children: [
+          Expanded(
+            child: Tap(
+              label: 'Episode details: $title',
+              onTap: () => openEpisode(context, show, season, ep),
+              press: false,
+              child: Row(
+                children: [
           ArtBox(
             Art(show.h + ep * 23 + season * 40, (ep + season) % 4),
             radius: 10,
@@ -455,6 +462,10 @@ class _EpisodeRow extends StatelessWidget {
                   Text(overview, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(12, color: c.sub, height: 1.3)),
                 ],
               ],
+            ),
+          ),
+                ],
+              ),
             ),
           ),
           Tap(
