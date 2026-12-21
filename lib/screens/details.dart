@@ -397,7 +397,7 @@ class _EpisodeRow extends StatelessWidget {
   final int season, ep;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(listenable: Tmdb.instance, builder: (context, _) => _row(context));
+  Widget build(BuildContext context) => RepaintBoundary(child: ListenableBuilder(listenable: Tmdb.instance, builder: (context, _) => _row(context)));
 
   Widget _row(BuildContext context) {
     final s = AppScope.of(context);
@@ -414,11 +414,14 @@ class _EpisodeRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Tap(
+            child: Semantics(
+              button: true,
               label: 'Episode details: $title',
-              onTap: () => openEpisode(context, show, season, ep),
-              press: false,
-              child: Row(
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => openEpisode(context, show, season, ep),
+                child: Row(
                 children: [
           ArtBox(
             Art(show.h + ep * 23 + season * 40, (ep + season) % 4),
@@ -428,7 +431,7 @@ class _EpisodeRow extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (info?.still != null) RemoteArt(info!.still!),
+                if (info?.still != null) RemoteArt(info!.still!, cacheWidth: 320),
                 Align(
                   alignment: Alignment.bottomLeft,
                   child: Padding(
@@ -465,6 +468,7 @@ class _EpisodeRow extends StatelessWidget {
             ),
           ),
                 ],
+                ),
               ),
             ),
           ),

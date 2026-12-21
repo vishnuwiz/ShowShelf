@@ -250,13 +250,17 @@ class PosterThumb extends StatelessWidget {
 
 /// A network image (poster, backdrop or episode still). If it cannot load, the painted art underneath shows.
 class RemoteArt extends StatelessWidget {
-  const RemoteArt(this.url, {super.key});
+  const RemoteArt(this.url, {super.key, this.cacheWidth});
   final String url;
+
+  /// Decode at this width (pixels) instead of the file's full size. Keeps long lists of small thumbnails light.
+  final int? cacheWidth;
 
   @override
   Widget build(BuildContext context) => Image.network(
     url,
     fit: BoxFit.cover,
+    cacheWidth: cacheWidth,
     excludeFromSemantics: true,
     errorBuilder: (_, _, _) => const SizedBox.shrink(),
   );
